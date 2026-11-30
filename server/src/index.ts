@@ -21,7 +21,8 @@ import { Quarto } from './quarto.js';
 import { Notas } from './notas.js';
 import { buscar } from './pombal.js';
 import { isLocalOrigin } from './seguranca.js';
-import { ambienteDoTerminal, contaDaSessao, contaPorNome, projectsDirs, type Conta } from './perfil.js';
+import { conversasGemini } from './gemini.js';
+import { acharAgy, ambienteDoTerminal, contaDaSessao, contaPorNome, projectsDirs, type Conta } from './perfil.js';
 import { Bastao } from './bastao.js';
 import { deleteSessionFiles } from './sessions.js';
 import { Gasto } from './gasto.js';
@@ -83,6 +84,26 @@ const escolhasDeConta = new Map<string, string>();
 /** Conta com que uma sessão fala: a conversa salva manda; sem ela, a escolha da abertura; senão, a pasta. */
 const contaDaSessaoDe = (s: { id: string; cwd: string; file: string | null }): Conta =>
   contaDaSessao(s, config, contaPorNome(config, escolhasDeConta.get(s.id)));
+
+/**
+ * Liga o terminal do `agy` à conversa (hook `SessionStart` da conta Gemini, 30/11/2026). O `agy` não aceita id
+ * escolhido: o terminal nasce com um id provisório da vila e, quando a conversa nasce, tudo passa para o id dela.
+ */
+async function ligarConversa(p: { terminal?: unknown; session_id?: unknown; cwd?: unknown }) {
+  const conversa = typeof p.session_id === 'string' && /^[0-9a-f-]{36}$/.test(p.session_id) ? p.session_id : null;
+  if (!conversa || typeof p.cwd !== 'string') return;
+  const provisorio = terminals.has(conversa) ? null : terminals.aguardandoConversa(typeof p.terminal === 'string' && p.terminal ? p.terminal : undefined, p.cwd);
+  // A pasta da conversa fica no cadastro da vila (o transcript do `agy` não a guarda, fase 3). Terminal da vila: a pasta
+  // dele, que é a do projeto; a do hook pode ser uma do `--add-dir` (o `agy` as lista antes, visto em 30/11/2026).
+  const pasta = terminals.pastaDe(conversa) ?? (provisorio ? terminals.pastaDe(provisorio) : null) ?? p.cwd;
+  await conversasGemini.registrar(conversa, pasta);
+  if (!provisorio || !terminals.ligar(provisorio, conversa)) return;
+  const escolha = escolhasDeConta.get(provisorio);
+  escolhasDeConta.delete(provisorio);
+  if (escolha) escolhasDeConta.set(conversa, escolha);
+  hooks.forget(provisorio);
+  await moradores.trocarId(provisorio, conversa);
+}
 
 /** Abre uma sessão nova sem ninguém olhando, já com a primeira mensagem (tarefa do porão, roteiro, sucessor do bastão). */
 async function abrirSessao({ sessionId, cwd, prompt, permitir, settings, conta }: { sessionId: string; cwd: string; prompt: string; permitir: string[]; settings?: string; conta?: Conta | null }) {
@@ -179,7 +200,12 @@ const app = criarApp({
   askMedica: (question, history, ficha, onEvent, hooksToIgnore) => askMedica(question, history, ficha, onEvent, hooksToIgnore, contaDosAgentes),
   sugerirMensagem: (dir, arquivos, hooksToIgnore) => sugerirMensagem(dir, arquivos, hooksToIgnore, contaDosAgentes),
   askJornaleiro: (question, history, jornal, onEvent, hooksToIgnore) => askJornaleiro(question, history, jornal, onEvent, hooksToIgnore, contaDosAgentes),
-  apagarConversa: (id: string) => deleteSessionFiles(id, projectsDirs(config)),
+  ligarConversa,
+  apagarConversa: async (id: string) => {
+    await deleteSessionFiles(id, projectsDirs(config));
+    // Conversa do `agy` (conta Gemini): apagada pelo próprio `agy`, só se a conta existe.
+    for (const c of config.contas.filter((x) => x.provedor === 'gemini')) await conversasGemini.apagar(id, c.configDir, acharAgy());
+  },
   abrirVscode: (args) => spawn('code', args, { detached: true, stdio: 'ignore' }).unref(),
   webDist: fs.existsSync(webDist) ? webDist : null,
 });
@@ -226,7 +252,7 @@ server.on('upgrade', (req, socket, head) => {
       // Conta exata: a conversa salva manda; sem ela, a escolha da abertura; senão, a raiz da pasta. Não abre se a conta
       // DeepSeek escolhida está sem configuração (perfil.ts).
       const ambiente = terminals.has(sessionId)
-        ? { env: {}, programa: 'claude' as const }
+        ? { env: {}, programa: 'claude' as const, pastas: undefined }
         : await ambienteDoTerminal(cwd, config, contaDaSessaoDe({ id: sessionId, cwd, file: known?.file ?? null }));
       if ('erro' in ambiente) {
         ws.send(`\r\n\x1b[31m[${ambiente.erro} O terminal não abriu, para não usar a licença do trabalho.]\x1b[0m\r\n`);
@@ -243,6 +269,7 @@ server.on('upgrade', (req, socket, head) => {
       terminals.attach(ws, {
         env: { ...ambiente.env, ...porta },
         programa: ambiente.programa,
+        pastas: ambiente.pastas,
         sessionId,
         cwd,
         mode: known ? 'resume' : 'new',

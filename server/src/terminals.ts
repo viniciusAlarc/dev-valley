@@ -21,9 +21,14 @@ export interface SpawnOpts {
   env?: Record<string, string | undefined>;
   /** `claude` (padrão) ou `agy`, o Antigravity CLI da conta Gemini (30/11/2026). */
   programa?: Programa;
+  /** Pastas fora do projeto que o `agy` enxerga (`--add-dir`; `pastasDoGemini` em perfil.ts). */
+  pastas?: string[];
 }
 
 interface Terminal extends LiveSession {
+  programa: Programa;
+  /** Terminal do `agy` que ainda não sabe o id da conversa (o hook `SessionStart` conta). */
+  aguardandoConversa: boolean;
   pty: IPty;
   buffer: string;
   clients: Set<WebSocket>;
@@ -52,8 +57,9 @@ export function argsDoTerminal(opts: Pick<SpawnOpts, 'sessionId' | 'mode' | 'age
  * argumento e o hook `SessionStart` dele conta à vila o id da conversa (pela variável `DEV_VALLEY_TERMINAL`, posta no
  * spawn). Retomar é `--conversation <id>`. Agente, primeira mensagem e regras do porão são do Claude Code e não vão.
  */
-export function argsDoAgy(opts: Pick<SpawnOpts, 'sessionId' | 'mode'>): string[] {
-  return opts.mode === 'resume' ? ['--conversation', opts.sessionId] : [];
+export function argsDoAgy(opts: Pick<SpawnOpts, 'sessionId' | 'mode' | 'pastas'>): string[] {
+  const pastas = (opts.pastas ?? []).flatMap((p) => ['--add-dir', p]);
+  return [...(opts.mode === 'resume' ? ['--conversation', opts.sessionId] : []), ...pastas];
 }
 
 /**
@@ -62,16 +68,52 @@ export function argsDoAgy(opts: Pick<SpawnOpts, 'sessionId' | 'mode'>): string[]
  */
 export class TerminalManager {
   private terminals = new Map<string, Terminal>();
+  /** Id provisório da vila → id da conversa do `agy`, depois que o hook ligou os dois (o painel aberto segue no antigo). */
+  private apelidos = new Map<string, string>();
 
   constructor(private onChange: () => void) {}
 
+  private achar(sessionId: string): Terminal | undefined {
+    return this.terminals.get(sessionId) ?? this.terminals.get(this.apelidos.get(sessionId) ?? '');
+  }
+
   has(sessionId: string): boolean {
-    return this.terminals.has(sessionId);
+    return !!this.achar(sessionId);
   }
 
   /** O processo `claude` do terminal (a clínica lê os filhos dele no `/proc`); null = sem terminal na vila. */
   pidDe(sessionId: string): number | null {
-    return this.terminals.get(sessionId)?.pty.pid ?? null;
+    return this.achar(sessionId)?.pty.pid ?? null;
+  }
+
+  /**
+   * Terminal do `agy` que espera o id da conversa: o do id provisório, se o hook o mandou (`DEV_VALLEY_TERMINAL`); sem
+   * ele, o mais novo esperando na mesma pasta (plano B: a doc do `agy` não garante que o hook herde o ambiente).
+   */
+  aguardandoConversa(provisorio: string | undefined, cwd: string): string | null {
+    // Terminal conhecido pelo id (sessão retomada, ou já ligada): nunca cai no plano B e pega o de outra sessão.
+    const t = provisorio ? this.achar(provisorio) : undefined;
+    if (t) return t.aguardandoConversa ? t.id : null;
+    const naPasta = [...this.terminals.values()].filter((x) => x.aguardandoConversa && x.cwd === cwd).sort((a, b) => b.startedAt - a.startedAt);
+    return naPasta[0]?.id ?? null;
+  }
+
+  /** Liga o terminal provisório à conversa do `agy`: o terminal passa a ter o id dela; o provisório vira apelido. */
+  ligar(provisorio: string, conversa: string): boolean {
+    const t = this.terminals.get(provisorio);
+    if (!t || !t.aguardandoConversa || this.terminals.has(conversa)) return false;
+    this.terminals.delete(provisorio);
+    t.id = conversa;
+    t.aguardandoConversa = false;
+    this.terminals.set(conversa, t);
+    this.apelidos.set(provisorio, conversa);
+    this.onChange();
+    return true;
+  }
+
+  /** Pasta do terminal (a do projeto, que a vila abriu); null = sem terminal na vila. */
+  pastaDe(sessionId: string): string | null {
+    return this.achar(sessionId)?.cwd ?? null;
   }
 
   live(): LiveSession[] {
@@ -83,11 +125,11 @@ export class TerminalManager {
    * conecta depois, como em qualquer terminal da vila.
    */
   start(opts: SpawnOpts) {
-    if (!this.terminals.has(opts.sessionId)) this.spawn(opts);
+    if (!this.has(opts.sessionId)) this.spawn(opts);
   }
 
   attach(ws: WebSocket, opts: SpawnOpts) {
-    let term = this.terminals.get(opts.sessionId);
+    let term = this.achar(opts.sessionId);
     if (!term) {
       term = this.spawn(opts);
     } else if (term.buffer) {
@@ -114,7 +156,7 @@ export class TerminalManager {
    * um instante depois do texto: chegando junto, o Claude Code o trataria como parte de uma colagem. Sem terminal, false.
    */
   escrever(sessionId: string, texto: string): boolean {
-    const t = this.terminals.get(sessionId);
+    const t = this.achar(sessionId);
     if (!t) return false;
     t.pty.write(texto);
     setTimeout(() => t.pty.write('\r'), 400);
@@ -126,7 +168,7 @@ export class TerminalManager {
    * de o `claude` gravar o `.jsonl` de novo ao fechar. Sem resposta ao SIGHUP em 5s, vai SIGKILL.
    */
   kill(sessionId: string): Promise<void> {
-    const t = this.terminals.get(sessionId);
+    const t = this.achar(sessionId);
     if (!t) return Promise.resolve();
     return new Promise((resolve) => {
       const force = setTimeout(() => t.pty.kill('SIGKILL'), 5000);
@@ -157,12 +199,15 @@ export class TerminalManager {
           COLORTERM: 'truecolor',
           ...opts.env,
           // O hook do `agy` herda o ambiente e devolve este id junto do id da conversa (o `agy` não aceita id escolhido).
-          ...(agy ? { DEV_VALLEY_TERMINAL: opts.sessionId } : {}),
+          // e a pasta do projeto: com `--add-dir`, o `agy` lista as pastas extras antes dela (visto em 30/11/2026).
+          ...(agy ? { DEV_VALLEY_TERMINAL: opts.sessionId, DEV_VALLEY_PASTA: opts.cwd } : {}),
         }).filter(([, v]) => v !== undefined),
       ) as Record<string, string>,
     });
     const term: Terminal = {
       id: opts.sessionId,
+      programa: agy ? 'agy' : 'claude',
+      aguardandoConversa: agy && opts.mode === 'new',
       cwd: opts.cwd,
       startedAt: Date.now(),
       pty: proc,
@@ -179,7 +224,9 @@ export class TerminalManager {
         c.send(note);
         c.close();
       }
-      this.terminals.delete(opts.sessionId);
+      // Pelo id atual: o terminal do `agy` pode ter trocado de id depois de nascer (`ligar`).
+      this.terminals.delete(term.id);
+      for (const [apelido, alvo] of this.apelidos) if (alvo === term.id) this.apelidos.delete(apelido);
       this.onChange();
     });
     this.terminals.set(opts.sessionId, term);

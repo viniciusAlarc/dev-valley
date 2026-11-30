@@ -8,6 +8,8 @@
  * (decisão do usuário de 01/11/2026) e as assinaturas DeepSeek, para toda sessão acender o status na vila.
  * No settings.json só mexe no que é do Dev Valley (entradas marcadas com MARKER): hooks e status line que você já tem
  * ficam intactos.
+ * Na conta Gemini (Antigravity CLI, 30/11/2026) põe só a entrada `dev-valley` do `<configDir>/config/hooks.json`, com
+ * backup; os outros hooks do `agy` ficam intactos.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,6 +18,7 @@ import path from 'node:path';
 import { hookCommand, MARKER, SHELL_EVENTS } from './claude-commands.js';
 import { CATALOG_PATH } from './catalog.js';
 import { loadConfig, ROOT_DIR } from './config.js';
+import { CHAVE_AGY, comandoDoHookAgy, hooksDoAgy, hooksJsonDoAgy } from './gemini-hooks.js';
 import { MORADORES_DIR } from './moradores.js';
 
 const MARKETPLACE = 'dev-valley';
@@ -113,6 +116,27 @@ for (const perfilDir of perfis) {
     fs.writeFileSync(target, content);
     notes.push(`Agente instalado: ${target}`);
   }
+}
+
+// ---- Conta Gemini: o hook da vila no Antigravity CLI ----
+for (const conta of config.contas.filter((c) => c.provedor === 'gemini')) {
+  const arquivo = hooksJsonDoAgy(conta.configDir);
+  const existe = fs.existsSync(arquivo);
+  let atual: unknown = {};
+  if (existe && fs.readFileSync(arquivo, 'utf8').trim()) {
+    try {
+      atual = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
+    } catch {
+      notes.push(`⚠ ${arquivo} não é JSON válido: não mexi (conserte e rode de novo).`);
+      continue;
+    }
+  }
+  const novo = hooksDoAgy(atual, uninstall ? null : comandoDoHookAgy());
+  if (JSON.stringify(novo) === JSON.stringify(atual)) continue;
+  if (existe) fs.copyFileSync(arquivo, `${arquivo}.bak-dev-valley`);
+  fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+  fs.writeFileSync(arquivo, JSON.stringify(novo, null, 2) + '\n');
+  notes.push(`${arquivo}: entrada "${CHAVE_AGY}" ${uninstall ? 'tirada' : 'posta'}${existe ? ` (backup: ${arquivo}.bak-dev-valley)` : ''}.`);
 }
 
 console.log(

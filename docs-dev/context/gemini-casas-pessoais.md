@@ -78,13 +78,22 @@ localmente no `lastUserInput`.
 1. **Fase 0 (feita, 30/11/2026):** instalar, logar, testar a tela no xterm.js.
 2. **Fase 1 (codada, 30/11/2026; falta conferir na vila):** provedor `gemini`; conta "Gemini" no lugar da DeepSeek pessoal; terminal abre `agy`; trava
    (sem `agy` ou sem login, não abre); paleta verde.
-3. **Fase 2:** hook do `agy` (instalado pelo `hooks:install` em `~/.gemini/config/hooks.json`, com backup), troca do id
+3. **Fase 2 (codada, 30/11/2026; falta conferir na vila):** hook do `agy` (instalado pelo `hooks:install` em `~/.gemini/config/hooks.json`, com backup), troca do id
    provisório pelo da conversa, estado do morador e `@Nome`.
-4. **Fase 3:** a vila lê as conversas do `agy` (lista, título, retomar, moinho de gasto, biblioteca).
-5. **Fase 4:** mesmas regras no Gemini: `~/.gemini/GEMINI.md` importando o roteador de `~/Documents/IA`, skills e MCP
-   apontando para as mesmas fontes. Cuidado com o teto de 20 mil tokens dos globais.
+4. **Fase 3 (codada, 30/11/2026; falta conferir na vila):** a vila lê as conversas do `agy` (lista, título, retomar, moinho de gasto, biblioteca).
+5. **Fase 4 (feita, 30/11/2026; falta conferir na vila):** o `instalar.sh` do repositório de regras (branch
+   `vinicius`) gera `~/.gemini/GEMINI.md` do modelo `gemini/GEMINI.md.template` (mesmos imports do Claude, sintaxe
+   `@[rótulo](caminho)`, ~3.500 tokens contra o teto de 20 mil) e linka as skills do time em `~/.gemini/config/skills/`.
+   O `GEMINI.md` manda ler o `CLAUDE.md` do projeto (o `agy` lê só `AGENTS.md`/`GEMINI.md`) e avisa que G9/G10/G19
+   não carregam sozinhas e que o mod `guardrails` não existe no `agy`. O terminal Gemini enxerga também o repositório de
+   regras (`--add-dir`, tirado de `guardrails.core` do config local). Sem MCP a levar: o Claude não tem servidor MCP
+   local.
 
 ## Riscos em aberto
+
+- A sandbox do `agy` só enxerga a pasta do projeto: o terminal Gemini nasce com `--add-dir` do mapa de moradores e
+  das conversas do Claude Code, para o `@Nome` ler o citado (30/11/2026). Conversa de citado Gemini (`~/.gemini/...`)
+  ainda não entra no contexto (fase 3).
 
 - Sem evento de permissão: o morador Gemini nunca mostra ❗ "pedindo permissão".
 - Hook do `agy` é processo por evento (`command`), não módulo em memória como o mod do Claude: precisa ser rápido.

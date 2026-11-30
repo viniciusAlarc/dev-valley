@@ -35,6 +35,7 @@ export function casa(id: string, dir: string, extra: Partial<Project> = {}): Pro
     auditoria: null,
     pombal: null,
     lareira: null,
+    painelSprints: null,
     ...extra,
   };
 }
@@ -65,6 +66,7 @@ export async function subir(
     terminaisDoBastao: { live: proibido('terminaisDoBastao.live'), escrever: proibido('terminaisDoBastao.escrever') },
     lareiras: { acender: proibido('lareiras.acender'), apagar: proibido('lareiras.apagar') },
     hooks: { handle: proibido('hooks.handle'), forget: proibido('hooks.forget') },
+    ligarConversa: proibido('ligarConversa'),
     library: {
       sections: proibido('library.sections'),
       read: proibido('library.read'),

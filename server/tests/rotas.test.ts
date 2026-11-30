@@ -365,6 +365,21 @@ describe('POST /api/hooks', () => {
     assert.equal((await s.enviar('POST', '/api/hooks', { session_id: 'interna', hook_event_name: 'Stop' })).status, 200);
     assert.deepEqual(recebidos, [{ session_id: 'aaa', hook_event_name: 'Stop' }]);
   });
+
+  test('SessionStart do agy (com `terminal`, mesmo vazio) liga o terminal antes do estado; o do Claude (sem) nunca liga (GM-1)', async () => {
+    const ordem: string[] = [];
+    const s = await subir(
+      {},
+      {
+        hooks: { handle: (p) => (ordem.push(`estado:${p.session_id}`), true), forget: () => {} },
+        ligarConversa: async (p) => void ordem.push(`ligar:${String(p.terminal)}`),
+      },
+    );
+    await s.enviar('POST', '/api/hooks', { session_id: 'g1', cwd: '/tmp', hook_event_name: 'SessionStart', terminal: 'prov' });
+    await s.enviar('POST', '/api/hooks', { session_id: 'g2', cwd: '/tmp', hook_event_name: 'SessionStart', terminal: '' });
+    await s.enviar('POST', '/api/hooks', { session_id: 'c1', cwd: '/tmp', hook_event_name: 'SessionStart' });
+    assert.deepEqual(ordem, ['ligar:prov', 'estado:g1', 'ligar:', 'estado:g2', 'estado:c1']);
+  });
 });
 
 describe('POST /api/moradores/nome', () => {

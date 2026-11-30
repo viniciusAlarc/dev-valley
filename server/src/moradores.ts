@@ -104,6 +104,22 @@ export class Moradores {
     await this.saveTitles();
   }
 
+  /**
+   * A sessão trocou de id (terminal do `agy` ligado à conversa, 30/11/2026): nome e título passam ao id novo, para o
+   * morador não mudar de nome no meio da sessão.
+   */
+  async trocarId(de: string, para: string) {
+    await this.load();
+    const name = this.names.get(de);
+    if (name && !this.names.has(para)) this.names.set(para, name);
+    this.names.delete(de);
+    const titulo = this.titles.get(de);
+    if (titulo && !this.titles.has(para)) this.titles.set(para, titulo);
+    this.titles.delete(de);
+    await this.saveNames();
+    await this.saveTitles();
+  }
+
   private pick(id: string): string {
     const used = new Set(this.names.values());
     const legacy = LEGACY[hash(id) % LEGACY.length];

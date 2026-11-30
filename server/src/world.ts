@@ -8,6 +8,7 @@ import { readEstante, type Livro } from './estante.js';
 import { missingStructure, readAuditoria } from './estrutura.js';
 import { readGuardrails, type Guardrails } from './guardrails.js';
 import { readPainel, type Painel } from './painel.js';
+import { readPainelSprints } from './painelSprints.js';
 import { readPendencias, type Pendencia } from './pendencias.js';
 import { portasOcupadas, readLareira, type Lareira } from './lareira.js';
 import { readPombal, type Pombal } from './pombal.js';
@@ -22,6 +23,7 @@ import type { AgentSummary, Agents } from './agents.js';
 import type { Moradores } from './moradores.js';
 import type { Quarto } from './quarto.js';
 import { contaDaSessao as contaExataDaSessao, contaPadraoDe, contasDaCasa, contasDe, projectsDirs, type Conta, type Finalidade, type Provedor } from './perfil.js';
+import { conversasGemini } from './gemini.js';
 import { listSessions, type SessionInfo } from './sessions.js';
 import type { PapelNoPorao, PedidoPorao, Porao } from './porao.js';
 import type { RodadaNoMundo } from './rodada.js';
@@ -79,6 +81,8 @@ export interface Project {
   pombal: Pombal | null;
   /** Tabela "Subir" do `OPERACAO.md` com o estado das portas (lareira); null = sem lado com comando. */
   lareira: Lareira | null;
+  /** Link do artifact "Sprints" (`<porao.pastaSprints>/painel/artifact.txt`): quadrinho ao lado do agente de sprint; null = sem. */
+  painelSprints: string | null;
 }
 
 export interface WorldSession extends SessionInfo {
@@ -177,7 +181,7 @@ async function discoverProjectDirs(config: Config): Promise<string[]> {
 }
 
 async function loadProject(dir: string, config: Config, portas: Map<number, number | null>, lidos: ReadonlySet<string>): Promise<Project> {
-  const [isGit, pendencias, painel, progress, missing, sementes, relatorios, estante, retrabalho, auditoria, lareira] = await Promise.all([
+  const [isGit, pendencias, painel, progress, missing, sementes, relatorios, estante, retrabalho, auditoria, lareira, painelSprints] = await Promise.all([
     gitOps.isGitRepo(dir),
     readPendencias(dir),
     readPainel(dir),
@@ -189,6 +193,7 @@ async function loadProject(dir: string, config: Config, portas: Map<number, numb
     readRetrabalho(dir),
     readAuditoria(dir),
     readLareira(dir, portas),
+    readPainelSprints(dir, config.porao.pastaSprints),
   ]);
   const base: Project = {
     id: dir,
@@ -213,6 +218,7 @@ async function loadProject(dir: string, config: Config, portas: Map<number, numb
     auditoria,
     pombal: null,
     lareira,
+    painelSprints,
   };
   if (!isGit) return base;
   const [branch, remote, changes] = await Promise.all([
@@ -281,6 +287,9 @@ export async function buildWorld(
   await ligarAndares(projects);
   const dormindo = (await quarto?.ids()) ?? new Set<string>();
   const all = await listSessions(config.sessionMaxAgeDays, projectsDirs(config), dormindo);
+  // Conversas do Antigravity CLI (conta Gemini, 30/11/2026): lidas do disco, para não sumirem quando a vila reinicia.
+  for (const c of contasDe(config).filter((x) => x.provedor === 'gemini')) all.push(...(await conversasGemini.listar(c.configDir, config.sessionMaxAgeDays, dormindo)));
+  all.sort((a, b) => b.lastActivity - a.lastActivity);
   const known = new Set(all.map((s) => s.id));
   await quarto?.manter(known);
   const inTown = new Set(terminals.map((t) => t.id));

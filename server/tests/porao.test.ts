@@ -420,6 +420,7 @@ describe('argsDoAgy: o Antigravity CLI da conta Gemini (30/11/2026)', () => {
     const { argsDoAgy } = await import('../src/terminals.js');
     assert.deepEqual(argsDoAgy({ sessionId: 's', mode: 'new' }), []);
     assert.deepEqual(argsDoAgy({ sessionId: 's', mode: 'resume' }), ['--conversation', 's']);
+    assert.deepEqual(argsDoAgy({ sessionId: 's', mode: 'resume', pastas: ['/a', '/b'] }), ['--conversation', 's', '--add-dir', '/a', '--add-dir', '/b']);
   });
 });
 

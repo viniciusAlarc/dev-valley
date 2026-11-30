@@ -14,7 +14,7 @@
 
 | ID | Dono | Item | Aberto em |
 |---|---|---|---|
-| GM-1 | 💻 | Gemini nas casas pessoais (decisão do usuário, 30/11/2026): a DeepSeek pessoal sai de vez, casa pessoal abre só `agy` (Antigravity CLI), paleta verde, hook do `agy` liga a sessão à vila. Fase 0 feita (instalado e logado); **fase 1 codada em 30/11/2026** (conta Gemini abre `agy`, roupa verde), falta reiniciar a vila e conferir; faltam as fases 2 a 4. `docs-dev/context/gemini-casas-pessoais.md`. | 2026-11-30 |
+| GM-1 | 👤 | Gemini nas casas pessoais (decisão do usuário, 30/11/2026): casa pessoal abre só o `agy` (Antigravity CLI), roupa verde, hook do `agy` liga a sessão à vila. Fases 0 a 4 feitas em 30/11/2026; fases 1 a 3 conferidas na vila (o moinho sem o Gemini era a página aberta antes do reinício; o clique agora busca de novo). **Falta conferir:** o Gemini no moinho (recarregar a página) e a fase 4 numa sessão Gemini nova (segue as regras, lê o `CLAUDE.md` do projeto, acha as skills). Decidir se o guarda de SQL destrutivo, segredo e `git push` (mod `guardrails`) ganha versão em hook do `agy`. `docs-dev/context/gemini-casas-pessoais.md`. | 2026-11-30 |
 
 ## P3 — Médio
 
@@ -25,6 +25,7 @@
 
 | ID | Dono | Item | Aberto em |
 |---|---|---|---|
+| AS-1 | 👤 | Quadrinho da sprint (decisão do usuário, 30/11/2026): cavalete ao lado da mesinha do agente com "sprint" no nome abre o artifact "Sprints" (`<porao.pastaSprints>/painel/artifact.txt`). **Codado em 30/11/2026**; falta reiniciar a vila e conferir na casa: o cavalete aparece do lado certo, sem encostar na mesinha vizinha, e o clique abre o artifact. | 2026-11-30 |
 | WT-1 | 👤 | Worktree vira andar da casa (decisão do usuário, 30/11/2026). **Codado em 30/11/2026**; falta reiniciar a vila e conferir: as casas das worktrees somem do mapa, janelinha no telhado da casa principal (acesa e ❗ do andar), escada na parede esquerda da sala sobe ao andar e desce ao térreo, HUD com "casa › andar `<branch>`". `docs-dev/context/andares-worktree.md`. | 2026-11-30 |
 | SP-1 | 👤 | Sprint no porão (decisão do usuário, 26/11/2026): pedido com `sprint`, cartão "Fechar a sprint" e as 7 etapas no quadro da estante. **Codado em 26/11/2026**; falta reiniciar a vila e conferir numa sprint real (junto com o MS-1): cartão da rodada com a linha da sprint, quadro com as etapas e os links, cartão Fechar a sprint, aviso no gongo. `docs-dev/context/sprint-no-porao.md`. | 2026-11-26 |
 | MS-1 | 👤 | Porão no modo início de sprint (decisão do usuário, 25/11/2026): P1 posse por sessão, P2 fila de testes da rodada (`testar.sh` com `flock`), P3 até 3 sessões ao mesmo tempo. **Codado em 25/11/2026**; falta reiniciar a vila e conferir numa rodada de início de sprint (anotar tokens, relógio, achados e retrabalho, como em `docs-dev/context/porao-modo-sprint.md`). | 2026-11-25 |

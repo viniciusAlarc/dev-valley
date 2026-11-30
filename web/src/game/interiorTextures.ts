@@ -230,6 +230,30 @@ function agentTable(scene: Phaser.Scene) {
   add(scene, 'agentTable', c);
 }
 
+/**
+ * Quadrinho da sprint num cavalete, ao lado da mesinha do agente de sprint: abre o artifact "Sprints" (roteiro, estudo
+ * e guia). Faixa verde no topo e três linhas, a de baixo marcada.
+ */
+function sprintBoard(scene: Phaser.Scene) {
+  const { c, ctx } = makeCanvas(14, 20);
+  // pernas do cavalete
+  rect(ctx, 3, 12, 2, 8, '#6e4522');
+  rect(ctx, 9, 12, 2, 8, '#6e4522');
+  rect(ctx, 6, 13, 2, 6, '#5e3a1c');
+  // moldura, papel e faixa
+  rect(ctx, 1, 1, 12, 12, '#8f5f30');
+  rect(ctx, 2, 2, 10, 10, '#f3eedf');
+  rect(ctx, 2, 2, 10, 3, '#2e7d32');
+  rect(ctx, 3, 6, 5, 1, '#8a8478');
+  rect(ctx, 3, 8, 6, 1, '#8a8478');
+  rect(ctx, 3, 10, 4, 1, '#8a8478');
+  rect(ctx, 9, 9, 1, 1, '#2e7d32');
+  rect(ctx, 10, 10, 1, 1, '#2e7d32');
+  rect(ctx, 11, 8, 1, 2, '#2e7d32');
+  outline(ctx, 14, 20);
+  add(scene, 'sprintBoard', c);
+}
+
 function rug(scene: Phaser.Scene) {
   const { c, ctx } = makeCanvas(72, 40);
   rect(ctx, 2, 0, 68, 40, '#8c3a3a');
@@ -441,6 +465,7 @@ export function generateInteriorTextures(scene: Phaser.Scene) {
   bookshelf(scene);
   plant(scene);
   agentTable(scene);
+  sprintBoard(scene);
   rug(scene);
   doormat(scene);
   corkBoard(scene);

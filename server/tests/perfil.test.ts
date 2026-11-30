@@ -9,6 +9,7 @@ import {
   contaPadraoDe,
   contaPorNome,
   contasDaCasa,
+  pastasDoGemini,
   problemaDaConta,
   projectsDirs,
   type Conta as ContaDoPerfil,
@@ -57,10 +58,15 @@ describe('contas do Claude Code (01/11/2026; redesenhadas em 19/11/2026)', () =>
   it('o terminal da conta Gemini abre o agy sem CLAUDE_CONFIG_DIR, e só com o agy instalado (30/11/2026)', async () => {
     const gemini = conta('Gemini pessoal', '/x/gemini', { provedor: 'gemini', roots: ['/x/pessoais'], finalidade: 'pessoal' });
     const cfg = { contas: [CONTA_CLAUDE, gemini] };
-    assert.deepEqual(await ambienteDoTerminal('/x/pessoais/app', cfg, null, () => '/bin/agy'), {
-      env: { CLAUDE_CONFIG_DIR: undefined },
-      programa: 'agy',
-    });
+    const r = await ambienteDoTerminal('/x/pessoais/app', cfg, null, () => '/bin/agy');
+    assert.ok(!('erro' in r));
+    assert.deepEqual([r.env, r.programa], [{ CLAUDE_CONFIG_DIR: undefined }, 'agy']);
+    // O Gemini enxerga o mapa de moradores e as conversas do Claude Code (o @Nome), só as pastas que existem.
+    assert.deepEqual(pastasDoGemini(cfg, '/h', () => true), ['/h/.claude/dev-valley', CLAUDE_PROJECTS_DIR]);
+    assert.deepEqual(pastasDoGemini(cfg, '/h', () => false), []);
+    // Fase 4: também o repositório de regras, tirado do guardrails.core do config (nada de caminho fixo no código).
+    const comRegras = { ...cfg, guardrails: { plugin: 'g@x', core: '/r/regras/guardrails-ia/guardrails-core.md' } };
+    assert.deepEqual(pastasDoGemini(comRegras, '/h', () => true).at(-1), '/r/regras');
     const semAgy = await ambienteDoTerminal('/x/pessoais/app', cfg, null, () => null);
     assert.ok('erro' in semAgy && /agy/.test(semAgy.erro));
   });

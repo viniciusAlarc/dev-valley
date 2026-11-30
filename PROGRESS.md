@@ -3,6 +3,120 @@
 > Memória oficial do projeto (guardrail G5). Toda mudança de código entra aqui,
 > na mesma resposta que a produziu. Mais recente no topo.
 
+## 2026-11-30 — Quadrinho da sprint: atalho para o artifact "Sprints" ao lado do agente de sprint (AS-1)
+
+**Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).
+
+**Por quê:** o fechamento da sprint passou a publicar o roteiro, o estudo e o guia num artifact privado do claude.ai,
+um por projeto, com seletor de sprint e as marcações do roteiro no banco do artifact (decisão do usuário, 30/11/2026;
+skills `/fechar-sprint` e `/roteiro-testes` no repositório de regras). O link fica em
+`<porao.pastaSprints>/painel/artifact.txt`, e o usuário pediu um atalho clicável perto do agente de sprint.
+
+**O que mudou:**
+1. **Servidor** (`server/src/painelSprints.ts`, `world.ts`): `Project.painelSprints` lê o `artifact.txt` da pasta das
+   sprints do config; só aceita link de artifact do claude.ai (`https://claude.ai/[code/]artifact/<id>`), senão null.
+2. **Casa** (`web/src/game/InteriorScene.ts`, `interiorTextures.ts`): quadrinho num cavalete (`sprintBoard`, faixa verde
+   e linhas marcadas) ao lado da mesinha do agente da casa que tem "sprint" no nome (regra aceita pelo usuário,
+   30/11/2026); clique abre o artifact numa aba nova. Sem esse agente ou sem o arquivo, não aparece. O lado do cavalete
+   (`AGENT_BOARD_DX`) evita a mesinha vizinha: nas de fora vai para a parede, nas de dentro para o sofá.
+3. **Testes** (`server/tests/painelSprints.test.ts`): lê o link, segue a pasta do config, sem arquivo, e recusa link que
+   não é artifact do claude.ai. 379 passando (eram 375), typecheck e build sem erro. Auditor: 3 achados antigos no
+   próprio `PROGRESS.md` (linhas da torre e do `usage.ts`, de entradas anteriores), nenhum desta entrega.
+
+## 2026-11-30 — Correção: sessão Gemini nova ia para a praça (GM-1)
+
+**Conferido na vila pelo usuário em 30/11/2026.**
+
+**Por quê:** o usuário viu a sessão Gemini nova "sumir" da casa ao fechar no meio da resposta. Causa: desde o
+`--add-dir`, o `agy` lista as pastas extras antes da pasta do projeto no `workspacePaths` do hook, e o cadastro gravou
+`~/.claude-deepseek/projects` como pasta da conversa; sem projeto, a sessão ia para a praça.
+
+**O que mudou:** `ligarConversa` (`index.ts`) cadastra a pasta do terminal da vila (`TerminalManager.pastaDe`), a do
+projeto, e só sem terminal usa a do hook; o terminal Gemini nasce com `DEV_VALLEY_PASTA` e o hook
+(`mod/gemini/logica.ts`) escolhe essa pasta quando o `agy` a lista. As 3 entradas erradas do cadastro foram corrigidas
+à mão (pasta conferida no SQLite do `agy`). Teste novo em `server/tests/gemini.test.ts`.
+
+## 2026-11-30 — Gemini nas casas pessoais, fase 4: as mesmas regras no Gemini; moinho busca ao clicar (GM-1)
+
+**Falta conferir na vila** (recarregar a página para o moinho; reiniciar para o terminal Gemini novo).
+
+**Conferido na vila pelo usuário em 30/11/2026 (fase 3):** sessões Gemini continuam depois do reinício, retomam e
+encerram. O moinho não mostrava o Gemini: o servidor já mandava (`/api/gasto` com a conta Gemini), mas o front lê o
+moinho ao montar e a cada 5 minutos, e a página aberta antes do reinício guardava o resumo antigo. **Correção:** o
+clique no moinho busca de novo antes de abrir (`web/src/game/TownScene.ts`).
+
+**Fase 4, o que mudou:**
+1. **Repositório de regras** (`~/Documents/IA`, branch `vinicius`, sem commit): `gemini/GEMINI.md.template` e o passo 5
+   do `instalar.sh` geram `~/.gemini/GEMINI.md` (os mesmos imports do `CLAUDE.md`, na sintaxe `@[rótulo](caminho)` do
+   `agy`; ~3.500 tokens, teto de 20 mil) e linkam as skills do time em `~/.gemini/config/skills/`. O `GEMINI.md` manda
+   ler o `CLAUDE.md` do projeto e avisa o que no `agy` não é automático (G9/G10/G19 por arquivo, mod `guardrails`).
+   README de lá atualizado. Instalador rodado: `GEMINI.md` gerado e 7 skills linkadas.
+2. **Terminal Gemini** (`pastasDoGemini` em `server/src/perfil.ts`): enxerga também o repositório de regras, tirado
+   do `guardrails.core` do config local (sem caminho pessoal no código), para ler os arquivos "sob demanda".
+3. Sem MCP a levar (o Claude não tem servidor MCP local; os conectores do claude.ai não passam para o `agy`).
+
+## 2026-11-30 — Gemini nas casas pessoais, fase 3: a vila lê as conversas do `agy` do disco (GM-1)
+
+**Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).
+
+**Por quê:** na conferência da fase 2 o usuário reiniciou a vila e a sessão Gemini sumiu: a vila só a conhecia pelo
+estado do hook, que fica na memória do servidor. O transcript do `agy` não guarda a pasta da conversa (o SQLite dele
+guarda, num blob sem formato documentado, e a vila não depende disso).
+
+**O que mudou:**
+1. **`server/src/gemini.ts`:** cadastro `~/.claude/dev-valley/gemini-conversas.json` (id → pasta), gravado no
+   `SessionStart` do hook do `agy` (`ligarConversa`, também para sessão `agy` aberta fora da vila); plano B, o
+   `cache/last_conversations.json` do `agy`. `listar` devolve as conversas no formato do `listSessions` (título da
+   anotação do `agy`, ou o primeiro pedido sem a moldura `<USER_REQUEST>`; modelo; contexto = entrada + cache lido).
+   As 5 conversas de antes do cadastro foram cadastradas uma vez, à mão, com as pastas achadas no SQLite.
+2. **Mundo** (`world.ts`): soma as conversas Gemini às do Claude Code. `contaDoArquivo` (`perfil.ts`) reconhece o
+   transcript do `agy` como da conta Gemini, então retomar abre `agy --conversation <id>` sem o prazo de 12 h.
+3. **Encerrar** (`apagarConversa` em `index.ts`): conversa do `agy` é apagada pelo próprio `agy conversations clean -y
+   <id>` (conferido com `--dry-run`: casa só o id; sem id, recusa) e sai do cadastro; sessão do Claude Code não chama o
+   `agy`.
+4. **Moinho** (`gasto.ts`): lê os `transcript.jsonl` do `agy` (`PLANNER_RESPONSE` com `input_tokens`, `output_tokens`,
+   `cache_read_tokens`), projeto pela pasta do cadastro, em lista própria "Gemini".
+5. **Testes:** 5 novos em `server/tests/gemini.test.ts` (leitura do transcript, lista com cadastro e plano B, conta do
+   arquivo, apagar, moinho). 393 passando, typecheck, build e auditor sem achado. Lido contra os dados reais (só
+   leitura): as 4 conversas com transcript saem com título, modelo, contexto e pasta.
+
+**Fica de fora:** biblioteca (o `agy` não tem memórias como o Claude Code) e contexto de citado Gemini no `@Nome` (o
+mapa aponta o transcript, mas o texto do contexto fala em `.jsonl`; funciona igual).
+
+## 2026-11-30 — Gemini nas casas pessoais, fase 2: hook do `agy` liga a sessão Gemini à vila (GM-1)
+
+**Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).
+
+**Por quê:** o `agy` não aceita id escolhido nem tem o mod do Claude Code; sem hook, a sessão Gemini era só um terminal
+sem estado, sem `@Nome` e sem retomar. A doc de hooks do `agy` (lida em 30/11/2026, resumo em
+`docs-dev/context/gemini-casas-pessoais.md`) tem `SessionStart`, `PreInvocation`, `PreToolUse`, `PostToolUse` e `Stop`.
+
+**O que mudou:**
+1. **Hook** (`mod/gemini/logica.ts` puro, `mod/gemini/hook.ts` executor, rodado pelo Node direto, sem `tsx`, ~0,25 s
+   por evento): traduz cada evento do `agy` no corpo de sempre do `/api/hooks` (regra 3). `PreInvocation` com prompt
+   novo vira `UserPromptSubmit` com os ids citados e injeta o contexto do citado (`injectSteps`); o mesmo prompt de
+   novo, não (só o hash fica em `~/.claude/dev-valley/gemini-marcas/`). Ferramenta vira categoria; `ask_permission` vira
+   pedido de permissão (o ❗). `Stop` só com `fullyIdle`. No início, o Gemini recebe o próprio nome de morador.
+   Responde sempre ao `agy` (`decision: allow` no `PreToolUse` e no `Stop`, que deixa o fluxo normal), mesmo com a
+   vila fechada.
+2. **Ligar terminal e conversa:** o `SessionStart` do `agy` manda `terminal` (o `DEV_VALLEY_TERMINAL` herdado, ou vazio:
+   a doc não garante a herança, e aí a vila acha o terminal Gemini esperando na mesma pasta). Só evento com `terminal`
+   liga, para um `SessionStart` do Claude na mesma pasta nunca pegar o terminal Gemini. `ligarConversa` (`index.ts`, pelo
+   `Contexto`) troca o id do terminal (`TerminalManager.ligar`, o provisório vira apelido para o painel já aberto), a
+   conta escolhida e o nome do morador (`Moradores.trocarId`). Retomar dentro de 12 h (estado do hook) abre
+   `agy --conversation <id>`.
+3. **Instalador:** `npm run hooks:install` põe só a entrada `dev-valley` em `~/.gemini/config/hooks.json`, com backup
+   (`server/src/gemini-hooks.ts`); já rodado em 30/11/2026. `server/tsconfig.json` aceita import com `.ts` (o hook roda
+   no Node direto).
+4. **Testes:** `server/tests/gemini.test.ts` (tradução dos eventos, regra 3, `hooks.json` sem tocar no do usuário,
+   `trocarId`) e a rota em `rotas.test.ts`. 388 passando, typecheck limpo.
+
+**Conferido na vila pelo usuário em 30/11/2026:** nome do morador (Juju), balão, retomar e o contexto do `@Rosa`
+injetado. **Correção no mesmo dia:** a Juju sabia quem era a Rosa, mas o `ls ~/.claude/dev-valley/` dela respondeu "No
+such file" (a sandbox do `agy` só enxerga a pasta do projeto) e ela não leu a conversa da citada. O terminal Gemini
+agora nasce com `--add-dir` do mapa de moradores e das pastas de conversa do Claude Code (`pastasDoGemini` em
+`perfil.ts`; sem fronteira de dados entre as contas, D5). **Falta conferir na vila** essa correção (reiniciar).
+
 ## 2026-11-30 — Gemini nas casas pessoais, fase 1: conta Gemini abre o Antigravity CLI, roupa verde (GM-1)
 
 **Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).

@@ -10,8 +10,10 @@
  * Ao retomar, a pasta da conversa (`.jsonl`) manda, nunca a pasta do projeto.
  */
 import { existsSync, readFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { CLAUDE_PROJECTS_DIR, CONTA_CLAUDE, type Config, type Conta } from './config.js';
+import { brainDoAgy } from './gemini.js';
 
 export type { Conta, Finalidade, Provedor } from './config.js';
 
@@ -62,6 +64,9 @@ export function contaPorNome(config: Pick<Config, 'contas'>, nome: string | null
  * das contas configuradas (config mudou desde a sessão).
  */
 export function contaDoArquivo(file: string, config: Pick<Config, 'contas'>): Conta | null {
+  // Transcript do `agy` (conta Gemini, 30/11/2026): mora na pasta de conversas dele.
+  const gemini = contasDe(config).find((c) => c.provedor === 'gemini' && dentro(file, brainDoAgy(c.configDir)));
+  if (gemini) return gemini;
   return contasClaudeCode(config).find((c) => dentroDoPerfil(file, c.configDir)) ?? (dentro(file, CLAUDE_PROJECTS_DIR) ? CONTA_CLAUDE : null);
 }
 
@@ -118,6 +123,22 @@ export async function problemaDaConta(configDir: string): Promise<string | null>
   return problemaDaContaSync(configDir);
 }
 
+/**
+ * Pastas fora do projeto que a sessão Gemini enxerga (`--add-dir`): o mapa de moradores e as conversas do Claude Code,
+ * para o `@Nome` funcionar como no Claude (o contexto do citado aponta o `.jsonl` dele). Sem isso a sandbox do `agy`
+ * não acha a pasta (visto na vila em 30/11/2026). Sem fronteira de dados entre as contas: decisão D5, 01/11/2026.
+ */
+export function pastasDoGemini(
+  config: Pick<Config, 'contas'> & Partial<Pick<Config, 'guardrails'>>,
+  home = os.homedir(),
+  existe = existsSync,
+): string[] {
+  // O repositório de regras (fase 4, 30/11/2026): o `~/.gemini/GEMINI.md` manda ler arquivos de lá sob demanda. Vem do
+  // config local (`guardrails.core` = `<regras>/guardrails-ia/guardrails-core.md`), nunca de caminho escrito aqui.
+  const regras = config.guardrails?.core ? [path.dirname(path.dirname(config.guardrails.core))] : [];
+  return [path.join(home, '.claude', 'dev-valley'), ...projectsDirs(config), ...regras].filter((p) => existe(p));
+}
+
 /** Programa que o terminal da vila abre: o Claude Code, ou o Antigravity CLI na conta Gemini (30/11/2026). */
 export type Programa = 'claude' | 'agy';
 
@@ -137,14 +158,14 @@ export function acharAgy(caminhos = process.env.PATH ?? ''): string | null {
  */
 export async function ambienteDoTerminal(
   cwd: string,
-  config: Pick<Config, 'contas'>,
+  config: Pick<Config, 'contas'> & Partial<Pick<Config, 'guardrails'>>,
   escolha?: Conta | null,
   agy: () => string | null = acharAgy,
-): Promise<{ env: Record<string, string | undefined>; programa: Programa } | { erro: string }> {
+): Promise<{ env: Record<string, string | undefined>; programa: Programa; pastas?: string[] } | { erro: string }> {
   const alvo = escolha ?? contaPadraoDe(cwd, config);
   if (alvo.provedor === 'gemini') {
     if (!agy()) return { erro: `${alvo.nome}: o Antigravity CLI (agy) não está instalado no PATH da vila.` };
-    return { env: { CLAUDE_CONFIG_DIR: undefined }, programa: 'agy' };
+    return { env: { CLAUDE_CONFIG_DIR: undefined }, programa: 'agy', pastas: pastasDoGemini(config) };
   }
   if (alvo.provedor === 'claude') {
     return { env: { CLAUDE_CONFIG_DIR: alvo.configDir === CONTA_CLAUDE.configDir ? undefined : alvo.configDir }, programa: 'claude' };

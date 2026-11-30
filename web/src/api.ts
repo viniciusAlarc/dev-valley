@@ -71,6 +71,8 @@ export interface Project {
   pombal: Pombal | null;
   /** Tabela "Subir" do `OPERACAO.md` com o estado das portas (lareira); null = sem lado com comando. */
   lareira: { lados: Lado[] } | null;
+  /** Link do artifact "Sprints" da casa: quadrinho ao lado do agente de sprint; null = sem. */
+  painelSprints: string | null;
 }
 
 /** Pombal no quintal, em dois estágios: local (cartas no chão) e enviado (o time já tem). */

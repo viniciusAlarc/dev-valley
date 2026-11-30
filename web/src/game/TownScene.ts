@@ -292,22 +292,28 @@ export class TownScene extends Phaser.Scene {
       const lider = top ? `${top.nome} ficou com ${fatia(top.peso, p.total)} do gasto. ` : '';
       return `Moinho — gasto da semana\n${lider}${comparacao(p.total, p.anterior, decorrido(v))} — clique para ver`;
     };
-    makeInteractive(body, texto, () => ui.openGasto(this.mill?.view ?? null));
-    makeInteractive(blades, texto, () => ui.openGasto(this.mill?.view ?? null));
+    // O clique busca de novo (30/11/2026): a vila reiniciada com conta nova (o Gemini) não esperava os 5 minutos.
+    const abrir = () => {
+      const guardado = this.mill?.view ?? null;
+      void ler().then((v) => ui.openGasto(v ?? guardado));
+    };
+    makeInteractive(body, texto, abrir);
+    makeInteractive(blades, texto, abrir);
     label(this, x, y + 10, 'Moinho', y + 10);
-    const ler = () =>
-      void gasto
+    const ler = (): Promise<GastoView | null> =>
+      gasto
         .resumo()
         .then((v) => {
-          if (!this.mill) return;
+          if (!this.mill) return v;
           this.mill.view = v;
           const contas = contasDoGasto(v);
           const total = contas.reduce((a, p) => a + p.total, 0);
           const anterior = contas.reduce((a, p) => a + p.anterior, 0);
           this.girar(voltaDasPas(total, anterior, decorrido(v)));
+          return v;
         })
-        .catch(() => {});
-    ler();
+        .catch(() => null);
+    void ler();
     this.time.addEvent({ delay: 5 * 60_000, loop: true, callback: ler });
   }
 

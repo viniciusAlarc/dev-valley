@@ -56,6 +56,8 @@ const TRAPDOOR_X = 22;
 const STAIRS_X = 11;
 /** Mesinhas dos agentes do projeto na sala de estar: duas à direita do sofá, depois duas à esquerda (o sofá ocupa 116–172). */
 const AGENT_TABLE_X = [246, 210, 48, 84];
+/** Quadrinho da sprint ao lado da mesinha: nas de fora, para a parede; nas de dentro, para o sofá (onde não há outra mesinha). */
+const AGENT_BOARD_DX = [21, -21, -21, 21];
 
 const LAREIRA_TEXTO = {
   apagada: 'apagada, clique para ver os comandos e acender',
@@ -227,6 +229,7 @@ export class InteriorScene extends Phaser.Scene {
       andares.map((a) => a.id),
       project.casaPrincipal ?? null,
       placement.agents.map((a) => a.path),
+      project.painelSprints,
       placement.desks.map((s) => s?.id ?? '-'),
       placement.sofa.map((s) => s.id),
       placement.wanderers.map((s) => s.id),
@@ -495,6 +498,17 @@ export class InteriorScene extends Phaser.Scene {
       new AgentNpc(this, agent, `projeto ${project.name}`, x, sofaY - 3).sit();
       this.add.image(x, sofaY + 4, 'agentTable').setOrigin(0.5, 1).setDepth(sofaY + 1);
     });
+    // Artifact "Sprints" (30/11/2026): quadrinho no cavalete ao lado da mesinha do agente de sprint, para fora da sala.
+    const iSprint = placement.agents.findIndex((a) => /sprint/i.test(a.name));
+    const linkSprints = project.painelSprints;
+    if (iSprint >= 0 && linkSprints) {
+      const quadro = this.prop('sprintBoard', AGENT_TABLE_X[iSprint] + AGENT_BOARD_DX[iSprint], sofaY + 4);
+      makeInteractive(
+        quadro,
+        () => 'Sprints — roteiro, estudo e apresentação (abre o artifact no claude.ai)',
+        () => window.open(linkSprints, '_blank', 'noopener'),
+      );
+    }
 
     const area = { x: 24, y: loungeTop + 48, w: W - 48, h: 40 };
     this.wanderArea = area;

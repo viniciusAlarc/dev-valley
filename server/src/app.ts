@@ -96,6 +96,11 @@ export interface Contexto {
   clinica: Pick<Clinica, 'triagem' | 'ficha' | 'armario' | 'vitais'>;
   askMedica: typeof askMedica;
   sugerirMensagem: typeof sugerirMensagem;
+  /**
+   * `SessionStart` do hook do `agy` (conta Gemini, 30/11/2026): liga o terminal de id provisório à conversa que o `agy`
+   * criou (terminal, conta escolhida e nome do morador passam ao id da conversa). Sem terminal esperando, nada.
+   */
+  ligarConversa: (p: { terminal?: unknown; session_id?: unknown; cwd?: unknown }) => Promise<void>;
   /** Apaga os arquivos da conversa (`deleteSessionFiles`). */
   apagarConversa: (id: string) => Promise<void>;
   abrirVscode: (args: string[]) => void;
@@ -144,7 +149,9 @@ export function criarApp(ctx: Contexto): express.Express {
     }, 150);
     redesenho.unref?.();
   };
-  app.post('/api/hooks', (req, res) => {
+  app.post('/api/hooks', async (req, res) => {
+    // Antes do estado: a sessão Gemini passa a existir com o id da conversa, não com o provisório do terminal.
+    if (req.body?.hook_event_name === 'SessionStart' && req.body?.terminal !== undefined) await ctx.ligarConversa(req.body).catch(() => {});
     if (!internalSessions.has(req.body?.session_id) && hooks.handle(req.body ?? {})) redesenhar();
     res.json({});
   });

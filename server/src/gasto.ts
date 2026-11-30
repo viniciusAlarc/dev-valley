@@ -2,7 +2,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { Config } from './config.js';
-import { projectsDirsPorConta } from './perfil.js';
+import { brainDoAgy, conversasGemini, respostaDoAgy } from './gemini.js';
+import { contasDe, projectsDirsPorConta } from './perfil.js';
 import type { Usage } from './statusline.js';
 import { resumoDe, type ContaResumo, type Project } from './world.js';
 
@@ -11,8 +12,9 @@ import { resumoDe, type ContaResumo, type Project } from './world.js';
  *  - peso de cada resposta = entrada + saída + criação de cache + leitura de cache ÷ 10 (a proporção de preço da API).
  *    Não é custo em reais (o plano é assinatura): é o peso de um projeto em relação aos outros;
  *  - janela = a semana do plano (a mesma dos limites da clínica); sem esse dado, os últimos 7 dias;
- *  - cada conta (Claude, DeepSeek; o Gemini ainda não, GM-1) em lista separada (decisão do usuário, 19/11/2026), para
- *    ver o peso de cada assinatura sem somar uma na outra.
+ *  - cada conta (Claude, DeepSeek e Gemini) em lista separada (decisão do usuário, 19/11/2026), para ver o peso de cada
+ *    assinatura sem somar uma na outra. O Gemini (30/11/2026) vem dos `transcript.jsonl` do Antigravity CLI, com a
+ *    pasta tirada do cadastro da vila (`gemini.ts`), porque o transcript não a guarda.
  *
  * Lê os `.jsonl` das conversas de todas as contas (inclusive subagentes) de forma incremental: guarda por arquivo até onde
  * já leu e os totais por hora, em `~/.cache/dev-valley/gasto.json`. O Claude Code grava a mesma resposta em várias
@@ -141,6 +143,20 @@ export function janelaDe(usage: Usage | null, agora = Date.now()): GastoView['ja
   return { inicio: agora - SEMANA, fim: agora, fonte: '7dias' };
 }
 
+/** Uma pasta lida pelo moinho: a `projects/` de uma conta do Claude Code, ou a `brain/` do `agy` (conta Gemini). */
+export interface PastaDoGasto {
+  dir: string;
+  conta: ContaResumo;
+  /** Só na conta Gemini: a pasta de uma conversa (o transcript do `agy` não a guarda). */
+  pastaDe?: (id: string) => Promise<string | null>;
+}
+
+/** Transcripts do `agy`: um `brain/<id>/.system_generated/logs/transcript.jsonl` por conversa. */
+async function transcriptsDe(brain: string): Promise<string[]> {
+  const ids = await fs.readdir(brain).catch(() => [] as string[]);
+  return ids.map((id) => path.join(brain, id, '.system_generated', 'logs', 'transcript.jsonl'));
+}
+
 async function jsonlDe(dir: string): Promise<string[]> {
   const out: string[] = [];
   for (const e of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
@@ -174,8 +190,12 @@ export class Gasto {
     private config: Pick<Config, 'contas'>,
     private projects: () => Project[],
     private cacheFile = path.join(os.homedir(), '.cache', 'dev-valley', 'gasto.json'),
-    private dirs: () => { dir: string; conta: ContaResumo }[] = () =>
-      projectsDirsPorConta(this.config).map(({ dir, conta }) => ({ dir, conta: resumoDe(conta) })),
+    private dirs: () => PastaDoGasto[] = () => [
+      ...projectsDirsPorConta(this.config).map(({ dir, conta }) => ({ dir, conta: resumoDe(conta) })),
+      ...contasDe(this.config)
+        .filter((c) => c.provedor === 'gemini')
+        .map((c) => ({ dir: brainDoAgy(c.configDir), conta: resumoDe(c), pastaDe: (id: string) => conversasGemini.pastaDe(id, c.configDir) })),
+    ],
   ) {}
 
   private async carregar(): Promise<Cache> {
@@ -194,14 +214,20 @@ export class Gasto {
     const cache = await this.carregar();
     let mudou = false;
     const vivos = new Set<string>();
-    for (const { dir, conta } of this.dirs()) {
-      for (const file of await jsonlDe(dir)) {
+    for (const { dir, conta, pastaDe } of this.dirs()) {
+      for (const file of pastaDe ? await transcriptsDe(dir) : await jsonlDe(dir)) {
         vivos.add(file);
         const st = await fs.stat(file).catch(() => null);
         if (!st) continue;
         let a = cache.arquivos[file];
         // Arquivo novo, ou menor do que já lemos (foi reescrito): começa do zero.
-        if (!a || st.size < a.offset) a = cache.arquivos[file] = { offset: 0, sessionId: sessaoDoArquivo(file), cwd: null, conta: conta.nome, horas: {}, ultimos: [] };
+        const sessionId = pastaDe ? path.relative(dir, file).split(path.sep)[0]! : sessaoDoArquivo(file);
+        if (!a || st.size < a.offset) a = cache.arquivos[file] = { offset: 0, sessionId, cwd: null, conta: conta.nome, horas: {}, ultimos: [] };
+        // Conversa do `agy`: a pasta vem do cadastro (pode chegar depois do primeiro passo lido).
+        if (pastaDe && !a.cwd) {
+          a.cwd = await pastaDe(sessionId);
+          if (a.cwd) mudou = true;
+        }
         // Conta renomeada no config: o cache acompanha na próxima leitura do arquivo.
         if (a.conta !== conta.nome) { a.conta = conta.nome; mudou = true; }
         if (st.size === a.offset) continue;
@@ -220,12 +246,13 @@ export class Gasto {
               continue;
             }
             if (!a.cwd && typeof e.cwd === 'string') a.cwd = e.cwd;
-            const r = respostaDaLinha(e);
+            const agy = pastaDe ? respostaDoAgy(e) : null;
+            const r = pastaDe ? agy : respostaDaLinha(e);
             if (!r) continue;
             const { id, usage: u } = r;
             if (id && a.ultimos.includes(id)) continue;
             if (id) a.ultimos = [...a.ultimos.slice(-49), id];
-            const t = Date.parse(e.timestamp);
+            const t = agy ? agy.em : Date.parse(e.timestamp);
             if (!Number.isFinite(t)) continue;
             const hora = new Date(t).toISOString().slice(0, 13);
             a.horas[hora] = (a.horas[hora] ?? 0) + pesoDe(u);
