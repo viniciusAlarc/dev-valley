@@ -4,7 +4,7 @@ import { openTerminal } from './terminal';
 
 /**
  * Tela de sessão nova (decisão do usuário, 19/11/2026): um botão só, e aqui a escolha da conta — Claude, DeepSeek
- * pessoal ou DeepSeek trabalho. A casa oferece as contas da finalidade dela (`project.contas`; a pessoal, também as
+ * ou Gemini (30/11/2026: uma conta por provedor, a finalidade fica no config). A casa oferece as contas da finalidade dela (`project.contas`; a pessoal, também as
  * DeepSeek de trabalho); a praça oferece todas.
  * A escolha vale só para esta sessão; nada fica guardado por casa.
  */

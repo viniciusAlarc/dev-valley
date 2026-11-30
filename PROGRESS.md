@@ -3,6 +3,69 @@
 > Memória oficial do projeto (guardrail G5). Toda mudança de código entra aqui,
 > na mesma resposta que a produziu. Mais recente no topo.
 
+## 2026-11-30 — Gemini nas casas pessoais, fase 1: conta Gemini abre o Antigravity CLI, roupa verde (GM-1)
+
+**Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).
+
+**Por quê:** o usuário assinou o Google AI Pro e não vai mais comprar crédito da DeepSeek (decisão de 30/11/2026). A
+DeepSeek pessoal sai de vez e a casa pessoal abre só sessões Gemini. O Gemini CLI parou de atender o AI Pro em
+18/06/2026; o terminal novo é o **Antigravity CLI** (`agy`), instalado e logado na fase 0. Estudo, decisões e fases em
+`docs-dev/context/gemini-casas-pessoais.md`; decisão D18 em `docs-dev/context/perfil-pessoal.md`.
+
+**O que mudou:**
+1. **Config** (`server/src/config.ts`): provedor `gemini`; conta Gemini sem `configDir` usa `~/.gemini`. No config
+   local, a "DeepSeek pessoal" virou "Gemini pessoal" com a mesma raiz (cópia do antes no scratchpad da sessão).
+2. **Contas** (`server/src/perfil.ts`): casa pessoal oferece só contas pessoais (sai a regra de 25/11 que oferecia as
+   DeepSeek de trabalho); `ehClaudeCode`/`contasClaudeCode` tiram o Gemini das pastas de conversa, do moinho, da
+   biblioteca, da Fábrica (`plugins.ts`), do `hooks:install` e das consultas dos agentes (`consulta.ts` recusa com
+   motivo). `ambienteDoTerminal` devolve o programa: `agy` na conta Gemini, só se ele estiver no PATH.
+3. **Terminal** (`server/src/terminals.ts`, `index.ts`): conta Gemini abre `agy` (sessão nova sem argumento, retomar com
+   `--conversation <id>`) com `DEV_VALLEY_TERMINAL=<id da vila>` no ambiente, para o hook da fase 2 ligar o terminal à
+   conversa. Porão, roteiro e bastão continuam só no Claude Code (recusam a conta Gemini com motivo).
+4. **Roupa verde** (`web/src/game/villagerArt.ts`): paleta `VERDE`; os verde-azulados saíram da paleta fria para as
+   três não terem cor em comum. Bolinha verde na tela de sessão nova (`style.css`).
+5. **Testes:** casa pessoal só com contas pessoais, Gemini fora das pastas do Claude Code, terminal Gemini com e sem
+   `agy`, `argsDoAgy`, três paletas sem cor em comum. 375 passando (eram 372), typecheck, build e auditor sem achado.
+
+**Nomes (correção do usuário, 30/11/2026):** as contas se chamam só **DeepSeek** e **Gemini** (no config local, e
+`agentes.conta` = `DeepSeek`); a finalidade fica no config, não no nome (D19 em `perfil-pessoal.md`).
+
+**Limite desta fase:** a sessão Gemini aparece como "Nova sessão" enquanto o terminal está aberto; fechada, some da
+vila e não retoma por clique (o id da conversa só chega com o hook, fase 2). Conversas antigas da DeepSeek pessoal
+(`~/.claude-pessoal`) deixam de aparecer; a pasta continua no disco.
+
+## 2026-11-30 — Worktree vira andar da casa: escada na sala e janelinhas no telhado (WT-1)
+
+**Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).
+
+**Por quê:** cada worktree aparecia como uma casa à parte no mapa, ao lado da casa do próprio repositório. Decisão do
+usuário em 30/11/2026: o mapa mostra só o repositório principal e a worktree vira um **andar** (metáfora do sobrado).
+Plano e decisões em `docs-dev/context/andares-worktree.md`.
+
+**O que mudou:**
+1. **Servidor:** `repositorioPrincipal(cwd)` em `server/src/git.ts` (a pasta acima do `--git-common-dir`; `isWorktree`
+   passa a usá-la) e `ligarAndares` em `server/src/world.ts`, que preenche o novo `Project.casaPrincipal` da worktree
+   quando o repositório principal também é casa da vila (comparando o caminho real). Fora da vila, a worktree continua
+   casa própria. As sessões não mudam: continuam com o `projectId` da worktree.
+2. **Mapa** (`TownScene.ts`): desenha só `casasDoMapa` (sem as worktrees que são andar). O quintal usa a mesma lista,
+   então quem trabalha num andar fica fora do mapa. No telhado, uma janelinha de mansarda por andar (textura `dormer`,
+   até 3; com mais, a terceira junta o resto e mostra "+n"): acesa com sessão rodando no andar, ❗ quando alguém de lá
+   (sala ou porão) pede permissão. O mouse mostra o andar e o clique entra na casa. O tooltip da casa diz quantos
+   andares ela tem.
+3. **Casa** (`InteriorScene.ts`): escada (textura `stairs`) na parede esquerda da sala, espelhando a porta do quarto,
+   só em casa com andar ou dentro de um. No térreo, o clique abre a lista dos andares (`web/src/ui/andares.ts`: branch,
+   pasta, moradores, ❗) e sobe; no andar, desce. Subir e descer remontam a mesma cena com o projeto da worktree, e o
+   HUD mostra "casa › andar `<branch>`". ❗ na escada do térreo quando algum andar pede permissão.
+4. **Funções do front** em `web/src/api.ts`: `casasDoMapa`, `andaresDa`, `nomeDoAndar`, `andarAceso`, `andarPedeVoce`.
+
+**Fora do escopo:** biblioteca, sino, moinho, Fábrica e clínica continuam listando a worktree pelo nome da pasta; o
+jornal já a deixava de fora.
+
+**Testes:** `server/tests/andares.test.ts` (2 novos: a worktree aponta para a casa do principal e o principal e a pasta
+sem git ficam sem; com o principal fora da vila, continua casa própria). Suíte: 370 → 372, 0 falhas. Typecheck, build e
+auditor ok; `conferir-publico --tudo` limpo. A janelinha e a escada foram conferidas em ASCII; a posição no telhado e na
+sala só se confere na vila.
+
 ## 2026-11-26 — Sprint no porão: cartão "Fechar a sprint" e as 7 etapas no quadro da estante (SP-1)
 
 **Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).

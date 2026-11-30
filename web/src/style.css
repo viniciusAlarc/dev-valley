@@ -485,6 +485,10 @@ h3 {
   background: #4d6bfe;
 }
 
+.conta-dot.gemini {
+  background: #3ea55a;
+}
+
 .conta-pill {
   display: inline-flex;
   align-items: center;

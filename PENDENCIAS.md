@@ -14,7 +14,7 @@
 
 | ID | Dono | Item | Aberto em |
 |---|---|---|---|
-| DS-1 | 👤 | Conta **DeepSeek pessoal** sem saldo: a chamada de teste de 24/11 respondeu `402 Insufficient Balance`. Até recarregar, casa pessoal aberta nela abre (a chave está preenchida) mas não responde. | 2026-11-24 |
+| GM-1 | 💻 | Gemini nas casas pessoais (decisão do usuário, 30/11/2026): a DeepSeek pessoal sai de vez, casa pessoal abre só `agy` (Antigravity CLI), paleta verde, hook do `agy` liga a sessão à vila. Fase 0 feita (instalado e logado); **fase 1 codada em 30/11/2026** (conta Gemini abre `agy`, roupa verde), falta reiniciar a vila e conferir; faltam as fases 2 a 4. `docs-dev/context/gemini-casas-pessoais.md`. | 2026-11-30 |
 
 ## P3 — Médio
 
@@ -25,6 +25,7 @@
 
 | ID | Dono | Item | Aberto em |
 |---|---|---|---|
+| WT-1 | 👤 | Worktree vira andar da casa (decisão do usuário, 30/11/2026). **Codado em 30/11/2026**; falta reiniciar a vila e conferir: as casas das worktrees somem do mapa, janelinha no telhado da casa principal (acesa e ❗ do andar), escada na parede esquerda da sala sobe ao andar e desce ao térreo, HUD com "casa › andar `<branch>`". `docs-dev/context/andares-worktree.md`. | 2026-11-30 |
 | SP-1 | 👤 | Sprint no porão (decisão do usuário, 26/11/2026): pedido com `sprint`, cartão "Fechar a sprint" e as 7 etapas no quadro da estante. **Codado em 26/11/2026**; falta reiniciar a vila e conferir numa sprint real (junto com o MS-1): cartão da rodada com a linha da sprint, quadro com as etapas e os links, cartão Fechar a sprint, aviso no gongo. `docs-dev/context/sprint-no-porao.md`. | 2026-11-26 |
 | MS-1 | 👤 | Porão no modo início de sprint (decisão do usuário, 25/11/2026): P1 posse por sessão, P2 fila de testes da rodada (`testar.sh` com `flock`), P3 até 3 sessões ao mesmo tempo. **Codado em 25/11/2026**; falta reiniciar a vila e conferir numa rodada de início de sprint (anotar tokens, relógio, achados e retrabalho, como em `docs-dev/context/porao-modo-sprint.md`). | 2026-11-25 |
 | EC-1 | 👤 | Limpeza do ecossistema de IA (24/11/2026). Feitos os Blocos 1 e 2 e os itens 11, 12 e 13 do Bloco 3; tudo espera a revisão do usuário. Decidir: o futuro do porão ficou decidido em 25/11 (modo início de sprint, MS-1; `docs-dev/context/porao-vale-a-pena.md`); worktree (MA-4) fica fora, item 14 (sessões curtas: aviso de contexto pelo mod?). Recomendação de cada um em `docs-dev/context/limpeza-do-ecossistema.md`. | 2026-11-24 |
@@ -39,4 +40,4 @@
 | CC-2 | 💻 | Conta por tarefa no cartão do porão (Sonnet ou Flash, critério no doc). Só depois de ~5 revisões medidas com o revisor DeepSeek da `/revisar` (`+ds` no METRICAS). `docs-dev/a-codar/conta-por-tarefa-no-porao.md`. | 2026-11-21 |
 | MA-7 | 👤 | Maestro v3, Etapa 3 (não codar agora): revisor de contexto limpo por risco (R8) e orçamento com critério de morte (R11). Só vira plano quando existirem os relatórios de 3 rodadas reais medidas (seção "Custo e ganho"). `docs-dev/context/maestro-v3.md`. | 2026-11-11 |
 | PP-6 | 💻 | Limites do plano (canto da tela, clínica e moinho) guardam um único `usage`; se uma sessão DeepSeek reportar `rate_limits`, ela sobrescreve os números do Claude. Separar por conta/provedor só se aparecer (a API do DeepSeek normalmente não manda esse campo). `docs-dev/context/torre-do-relogio.md`. | 2026-11-19 |
-| AG-1 | 👤 | Conferir na vila as respostas dos agentes na conta DeepSeek trabalho (formato de uma linha do escrevente, citações da bibliotecária, tom do jornaleiro) e as etiquetas de conta na Fábrica; decidir se o maestro do porão também muda de conta. `docs-dev/context/perfil-pessoal.md` (D15). | 2026-11-19 |
+| AG-1 | 👤 | Conferir na vila as respostas dos agentes na conta DeepSeek (formato de uma linha do escrevente, citações da bibliotecária, tom do jornaleiro) e as etiquetas de conta na Fábrica; decidir se o maestro do porão também muda de conta. `docs-dev/context/perfil-pessoal.md` (D15). | 2026-11-19 |

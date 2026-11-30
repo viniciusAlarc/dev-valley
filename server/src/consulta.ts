@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { CONTA_CLAUDE, ROOT_DIR, type Conta } from './config.js';
-import { problemaDaContaSync } from './perfil.js';
+import { ehClaudeCode, problemaDaContaSync } from './perfil.js';
 
 /**
  * Consulta a um agente permanente da vila (bibliotecária, administrador da praça). Cada pergunta é um `claude -p`
@@ -120,7 +120,12 @@ export function askAgent(
   const agent = agentDefinition(query.name, query.replacements);
   const conta = query.conta ?? CONTA_CLAUDE;
   // A trava (perfil.ts) impede o `claude` de cair no login do trabalho quando a conta está sem base URL ou sem chave.
-  const erroDaConta = conta.provedor === 'deepseek' ? problemaDaContaSync(conta.configDir) : null;
+  // A consulta é `claude -p`: uma conta Gemini (Antigravity CLI) não responde por ela (30/11/2026).
+  const erroDaConta = !ehClaudeCode(conta)
+    ? 'é do Antigravity CLI e não responde consultas dos agentes da vila (use uma conta do Claude Code em agentes.conta).'
+    : conta.provedor === 'deepseek'
+      ? problemaDaContaSync(conta.configDir)
+      : null;
   if (erroDaConta) {
     // Sem spawn: nada de morador fantasma. O erro leva o nome da conta e o motivo, nunca o valor da chave (G13).
     setTimeout(() => onEvent({ type: 'error', text: `${conta.nome}: ${erroDaConta} A consulta não usou a licença do trabalho.` }), 0);

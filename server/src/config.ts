@@ -3,8 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Provedor da API: é o que decide a roupa do morador (tons quentes no Claude, frios no DeepSeek). */
-export type Provedor = 'claude' | 'deepseek';
+/**
+ * Provedor da API: é o que decide a roupa do morador (tons quentes no Claude, frios no DeepSeek, verdes no Gemini). O
+ * Gemini (30/11/2026) não é perfil do Claude Code: o terminal abre o Antigravity CLI (`agy`), e o `configDir` é a pasta
+ * dele (`~/.gemini`).
+ */
+export type Provedor = 'claude' | 'deepseek' | 'gemini';
 
 /** Finalidade da conta: casa pessoal só abre contas pessoais; casa de trabalho, contas de trabalho (19/11/2026). */
 export type Finalidade = 'pessoal' | 'trabalho';
@@ -119,10 +123,12 @@ function normalizarContas(lista: unknown): Conta[] {
     const e = bruto as Record<string, unknown>;
     const nome = typeof e.nome === 'string' ? e.nome.replace(/\s+/g, ' ').trim() : '';
     if (!nome || nome.length > 40 || nomes.has(nome.toLowerCase())) continue;
-    const configDir = caminhoDoConfig(e.configDir);
+    const pedido = String(e.provedor ?? '').toLowerCase();
+    const provedor: Provedor = pedido === 'claude' || pedido === 'gemini' ? pedido : 'deepseek';
+    // A conta Gemini mora na pasta do Antigravity CLI, que não é trocável (sem `CLAUDE_CONFIG_DIR`): ~/.gemini por padrão.
+    const configDir = caminhoDoConfig(e.configDir ?? (provedor === 'gemini' ? '~/.gemini' : undefined));
     if (!configDir || dirs.has(configDir)) continue;
     const roots = [...new Set((Array.isArray(e.roots) ? e.roots : []).map(caminhoDoConfig).filter((r): r is string => !!r))];
-    const provedor: Provedor = String(e.provedor ?? '').toLowerCase() === 'claude' ? 'claude' : 'deepseek';
     const finalidade: Finalidade = e.finalidade === 'pessoal' || e.finalidade === 'trabalho' ? e.finalidade : roots.length ? 'pessoal' : 'trabalho';
     nomes.add(nome.toLowerCase());
     dirs.add(configDir);

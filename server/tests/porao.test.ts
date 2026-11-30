@@ -415,6 +415,14 @@ describe('argsDoTerminal: a ordem dos argumentos do claude', () => {
   });
 });
 
+describe('argsDoAgy: o Antigravity CLI da conta Gemini (30/11/2026)', () => {
+  test('sessão nova sem argumento (o agy escolhe o id); retomar é --conversation; mensagem e regras do porão não vão', async () => {
+    const { argsDoAgy } = await import('../src/terminals.js');
+    assert.deepEqual(argsDoAgy({ sessionId: 's', mode: 'new' }), []);
+    assert.deepEqual(argsDoAgy({ sessionId: 's', mode: 'resume' }), ['--conversation', 's']);
+  });
+});
+
 // ---------------- fase 4: relatórios e "Encerrar rodada" ----------------
 
 describe('readRelatorios: quadro de relatórios do porão', () => {

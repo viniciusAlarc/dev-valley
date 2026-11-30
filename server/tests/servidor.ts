@@ -17,6 +17,7 @@ export function casa(id: string, dir: string, extra: Partial<Project> = {}): Pro
     name: id,
     path: dir,
     isGit: false,
+    casaPrincipal: null,
     contaPadrao: resumoDe(CONTA_CLAUDE),
     contas: [resumoDe(CONTA_CLAUDE)],
     branch: null,

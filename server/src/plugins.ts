@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { Config } from './config.js';
-import { contaPadraoDe } from './perfil.js';
+import { contaPadraoDe, ehClaudeCode } from './perfil.js';
 import { resumoDe, type ContaResumo, type Project } from './world.js';
 
 /**
@@ -53,7 +53,8 @@ export interface ContaDir {
 
 export function contasDe(config: Pick<Config, 'contas'>, home = os.homedir()): ContaDir[] {
   const claude = path.join(home, '.claude');
-  return config.contas.map((c) => ({
+  // O Gemini (Antigravity CLI) não tem plugins do Claude Code: fica fora da Fábrica (30/11/2026).
+  return config.contas.filter(ehClaudeCode).map((c) => ({
     conta: resumoDe(c),
     configDir: c.configDir,
     claudeJson: c.configDir === claude ? path.join(home, '.claude.json') : path.join(c.configDir, '.claude.json'),

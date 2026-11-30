@@ -18,7 +18,7 @@ moradores, em PNG por `scripts/previa-moradores.ts` (o `catalogo` mostra cada pe
 - A aparência do morador combina com a marca do nome (`generoDoNome` no servidor): barba nunca em nome feminino,
   vestido e laço nunca em masculino (decisão do usuário, 31/10/2026).
 - A roupa (camisa, calça, jaqueta, acessório, lenço) segue o provedor da conta da sessão: tons quentes no Claude,
-  frios no DeepSeek (`paletaDo`); pele, cabelo e penteado nunca mudam com o provedor (decisão do usuário, 02/11/2026;
+  frios no DeepSeek, verdes no Gemini (`paletaDo`; as três sem cor em comum, 30/11/2026); pele, cabelo e penteado nunca mudam com o provedor (decisão do usuário, 02/11/2026;
   vocabulário de contas em 19/11/2026).
 
 ## Regra 8: todo agente (NPC ✦) veste o traje de agente secreto

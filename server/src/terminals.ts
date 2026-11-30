@@ -1,5 +1,6 @@
 import pty, { type IPty } from 'node-pty';
 import type { WebSocket } from 'ws';
+import type { Programa } from './perfil.js';
 import type { LiveSession } from './world.js';
 
 const SCROLLBACK_LIMIT = 256 * 1024;
@@ -18,6 +19,8 @@ export interface SpawnOpts {
   cols: number;
   rows: number;
   env?: Record<string, string | undefined>;
+  /** `claude` (padrão) ou `agy`, o Antigravity CLI da conta Gemini (30/11/2026). */
+  programa?: Programa;
 }
 
 interface Terminal extends LiveSession {
@@ -42,6 +45,15 @@ export function argsDoTerminal(opts: Pick<SpawnOpts, 'sessionId' | 'mode' | 'age
   if (opts.settings) args.push('--settings', opts.settings);
   if (opts.permitir?.length) args.push('--allowedTools', ...opts.permitir);
   return args;
+}
+
+/**
+ * Argumentos do `agy` (Antigravity CLI, conta Gemini, 30/11/2026). Ele não aceita id escolhido: a sessão nova abre sem
+ * argumento e o hook `SessionStart` dele conta à vila o id da conversa (pela variável `DEV_VALLEY_TERMINAL`, posta no
+ * spawn). Retomar é `--conversation <id>`. Agente, primeira mensagem e regras do porão são do Claude Code e não vão.
+ */
+export function argsDoAgy(opts: Pick<SpawnOpts, 'sessionId' | 'mode'>): string[] {
+  return opts.mode === 'resume' ? ['--conversation', opts.sessionId] : [];
 }
 
 /**
@@ -131,14 +143,22 @@ export class TerminalManager {
   }
 
   private spawn(opts: SpawnOpts): Terminal {
-    const proc = pty.spawn('claude', argsDoTerminal(opts), {
+    const agy = opts.programa === 'agy';
+    const proc = pty.spawn(agy ? 'agy' : 'claude', agy ? argsDoAgy(opts) : argsDoTerminal(opts), {
       name: 'xterm-256color',
       cols: opts.cols,
       rows: opts.rows,
       cwd: opts.cwd,
       // `env` do perfil (perfil.ts): CLAUDE_CONFIG_DIR do pessoal, ou undefined para tirar o herdado.
       env: Object.fromEntries(
-        Object.entries({ ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', ...opts.env }).filter(([, v]) => v !== undefined),
+        Object.entries({
+          ...process.env,
+          TERM: 'xterm-256color',
+          COLORTERM: 'truecolor',
+          ...opts.env,
+          // O hook do `agy` herda o ambiente e devolve este id junto do id da conversa (o `agy` não aceita id escolhido).
+          ...(agy ? { DEV_VALLEY_TERMINAL: opts.sessionId } : {}),
+        }).filter(([, v]) => v !== undefined),
       ) as Record<string, string>,
     });
     const term: Terminal = {

@@ -43,6 +43,11 @@ export interface Project {
   name: string;
   path: string;
   isGit: boolean;
+  /**
+   * Worktree ligada: id da casa do repositório principal, de que ela é um andar (WT-1, 30/11/2026); o mapa não a desenha
+   * como casa. null = repositório comum, ou worktree cujo repositório principal não está na vila (continua casa própria).
+   */
+  casaPrincipal: string | null;
   /** Conta que abre a casa por padrão (pela raiz; sem raiz, o Claude). */
   contaPadrao: ContaResumo;
   /** Contas que a casa oferece na sessão nova: as da mesma finalidade da padrão (a pessoal, também as DeepSeek de trabalho). */
@@ -190,6 +195,7 @@ async function loadProject(dir: string, config: Config, portas: Map<number, numb
     name: path.basename(dir),
     path: dir,
     isGit,
+    casaPrincipal: null,
     contaPadrao: resumoDe(contaPadraoDe(dir, config)),
     contas: contasDaCasa(dir, config).map(resumoDe),
     branch: null,
@@ -215,6 +221,24 @@ async function loadProject(dir: string, config: Config, portas: Map<number, numb
     gitOps.changes(dir).catch(() => []),
   ]);
   return { ...base, branch, remote, changes, pombal: await readPombal(dir, branch) };
+}
+
+/**
+ * Worktree vira andar (WT-1, decisão do usuário, 30/11/2026): preenche `casaPrincipal` de cada worktree cujo repositório
+ * principal também é casa da vila. Compara pelo caminho real, porque o git devolve o caminho sem link simbólico.
+ */
+export async function ligarAndares(projects: Project[]): Promise<void> {
+  const real = (p: string) => fs.realpath(p).catch(() => path.resolve(p));
+  const porCaminho = new Map(await Promise.all(projects.map(async (p) => [await real(p.path), p] as const)));
+  await Promise.all(
+    projects
+      .filter((p) => p.isGit)
+      .map(async (p) => {
+        const principal = await gitOps.repositorioPrincipal(p.path);
+        const casa = principal ? porCaminho.get(await real(principal)) : undefined;
+        if (casa && casa !== p) p.casaPrincipal = casa.id;
+      }),
+  );
 }
 
 function ownerOf(session: SessionInfo, projects: Project[]): Project | null {
@@ -254,6 +278,7 @@ export async function buildWorld(
   const portas = await portasOcupadas();
   const lidos = await relatoriosLidos.lidos();
   const projects = await Promise.all(dirs.map((d) => loadProject(d, config, portas, lidos)));
+  await ligarAndares(projects);
   const dormindo = (await quarto?.ids()) ?? new Set<string>();
   const all = await listSessions(config.sessionMaxAgeDays, projectsDirs(config), dormindo);
   const known = new Set(all.map((s) => s.id));

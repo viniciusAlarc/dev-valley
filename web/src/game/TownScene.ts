@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { bellCount, contaPadraoDaCasa, contasDoGasto, daCasa, naSala, estadoLareira, poraoPrecisaDeVoce, gasto, jornal, type GastoView, type JornalView, tomarEnvio, urgentPendencias, yardResidents, type EstadoLareira, type Project, type Session, type World } from '../api';
+import { andarAceso, andaresDa, andarPedeVoce, bellCount, casasDoMapa, contaPadraoDaCasa, contasDoGasto, daCasa, naSala, nomeDoAndar, estadoLareira, poraoPrecisaDeVoce, gasto, jornal, type GastoView, type JornalView, tomarEnvio, urgentPendencias, yardResidents, type EstadoLareira, type Project, type Session, type World } from '../api';
 import { ui } from '../ui/actions';
 import { AgentNpc, CONVERSA_DX, label, makeInteractive, TALK_Y, TEXT_STYLE, VillagerView } from './common';
 import { computeLayout, inRects, isPath, TILE, type Layout, type Plot, type Rect } from './layout';
@@ -78,7 +78,22 @@ interface HouseView {
   smokeAcc: number;
   /** Pombal (casinha de passarinho no quintal): a única peça de git da casa; casa sem git não tem. */
   pombal?: PombalView;
+  /** Janelinhas de mansarda no telhado, uma por andar (worktree); a última junta os andares que passam do teto. */
+  andares: JanelinhaView[];
 }
+
+/** Janelinha de um andar no telhado (WT-1): acesa com sessão rodando nele, ❗ quando alguém de lá pede permissão. */
+interface JanelinhaView {
+  /** Ids dos andares que ela representa: um, ou o resto quando a casa passa de `MAX_JANELINHAS`. */
+  ids: string[];
+  img: Phaser.GameObjects.Image;
+  alert: Phaser.GameObjects.Image;
+}
+
+/** Teto de janelinhas no telhado (decisão do usuário, 30/11/2026): acima disso, a última mostra "+n". */
+const MAX_JANELINHAS = 3;
+/** Deslocamento x de cada janelinha a partir do centro da casa, conforme quantas são (a chaminé fica à direita). */
+const JANELINHA_DX: Record<number, number[]> = { 1: [-10], 2: [-15, -1], 3: [-20, -8, 4] };
 
 interface PombalView {
   box: Phaser.GameObjects.Image;
@@ -175,11 +190,12 @@ export class TownScene extends Phaser.Scene {
       return;
     }
     this.world = world;
-    const projectKey = world.projects.map((p) => `${p.id}:${p.isGit}`).join('|');
+    // A casa de quem é andar (worktree) entra na chave: um andar novo ou removido redesenha o telhado.
+    const projectKey = world.projects.map((p) => `${p.id}:${p.isGit}:${p.casaPrincipal ?? ''}`).join('|');
     if (projectKey !== this.projectKey) {
       const firstBuild = !this.projectKey;
       this.projectKey = projectKey;
-      this.buildTown(world.projects);
+      this.buildTown(casasDoMapa(world.projects));
       // Link direto para dentro de uma casa: http://localhost:4777/?casa=<nome> (ou #casa=<nome>)
       const params = new URLSearchParams(location.search || location.hash.slice(1));
       const target = params.get('casa');
@@ -573,7 +589,9 @@ export class TownScene extends Phaser.Scene {
         const n = this.world.sessions.filter((s) => s.projectId === p.id && naSala(s)).length;
         const urgent = urgentPendencias(cur).length;
         const porao = poraoPrecisaDeVoce(this.world, p.id) ? ' · ❗ o porão precisa de você' : '';
-        return `${cur.name}${cur.branch ? ` — ${cur.branch}` : ''}${cur.isGit ? '' : ' (sem git)'} · ${n} morador(es)${urgent ? ` · ❗ ${urgent} pendência(s) crítica(s)` : ''}${porao} — clique para entrar`;
+        const andares = andaresDa(this.world, p.id).length;
+        const sobrado = andares ? ` · ${andares} andar(es)` : '';
+        return `${cur.name}${cur.branch ? ` — ${cur.branch}` : ''}${cur.isGit ? '' : ' (sem git)'} · ${n} morador(es)${sobrado}${urgent ? ` · ❗ ${urgent} pendência(s) crítica(s)` : ''}${porao} — clique para entrar`;
       },
       () => this.enterHouse(this.currentProject(p.id)),
     );
@@ -624,9 +642,45 @@ export class TownScene extends Phaser.Scene {
       () => this.enterHouse(this.currentProject(p.id)),
     );
 
-    const view: HouseView = { plot, glows, alert, scaffold, plaque, crops: [], cropsKey: '', smoke: null, smokeAcc: 0 };
+    const view: HouseView = { plot, glows, alert, scaffold, plaque, crops: [], cropsKey: '', smoke: null, smokeAcc: 0, andares: this.buildJanelinhas(plot) };
     if (p.isGit) view.pombal = this.buildPombal(plot);
     this.houses.set(p.id, view);
+  }
+
+  /**
+   * Janelinhas de mansarda no telhado, uma por andar (WT-1, decisões do usuário, 30/11/2026): até `MAX_JANELINHAS`; com
+   * mais andares, a última junta o resto e mostra "+n". O mouse mostra o andar; o clique entra na casa, como a placa
+   * (a subida é pela escada lá dentro).
+   */
+  private buildJanelinhas(plot: Plot): JanelinhaView[] {
+    const andares = andaresDa(this.world, plot.project.id);
+    if (!andares.length) return [];
+    const grupos = andares.length <= MAX_JANELINHAS ? andares.map((a) => [a]) : [...andares.slice(0, MAX_JANELINHAS - 1).map((a) => [a]), andares.slice(MAX_JANELINHAS - 1)];
+    const { x, y } = plot.house;
+    return grupos.map((grupo, i) => {
+      const jx = x + JANELINHA_DX[grupos.length][i];
+      const img = this.addSprite('dormer', jx, y - 44, y + 1);
+      const ids = grupo.map((a) => a.id);
+      makeInteractive(
+        img,
+        () =>
+          ids
+            .map((id) => {
+              const andar = this.world.projects.find((p) => p.id === id);
+              if (!andar) return '';
+              const rodando = this.world.sessions.filter((s) => s.projectId === id && s.live && daCasa(s)).length;
+              const pede = andarPedeVoce(this.world, id) ? ' · ❗ alguém pede permissão' : '';
+              return `Andar ${nomeDoAndar(andar)} — ${rodando ? `${rodando} sessão(ões) rodando` : 'ninguém rodando'}${pede}`;
+            })
+            .filter(Boolean)
+            .join('\n') + '\nSuba pela escada dentro da casa — clique para entrar',
+        () => this.enterHouse(this.currentProject(plot.project.id)),
+      );
+      if (grupo.length > 1) label(this, jx + 9, y - 50, `+${grupo.length}`, y + 2);
+      const alert = this.add.image(jx, y - 60, 'alert').setDepth(y + 3).setVisible(false);
+      this.tweens.add({ targets: alert, y: alert.y - 2, yoyo: true, repeat: -1, duration: 500, ease: 'Sine.inOut' });
+      return { ids, img, alert };
+    });
   }
 
   /** Pombal: casinha de passarinho num poste à direita da casa; o pombo com carta pousa no telhado dela. */
@@ -848,6 +902,11 @@ export class TownScene extends Phaser.Scene {
       this.tweens.killTweensOf(g);
       this.tweens.add({ targets: g, alpha: lit ? 0.85 : 0, duration: 500 });
     }
+    // Janelinhas dos andares: a janela e o ❗ da casa continuam só do térreo (decisão do usuário, 30/11/2026).
+    for (const j of view.andares) {
+      j.img.setTexture(j.ids.some((id) => andarAceso(this.world, id)) ? 'dormer-lit' : 'dormer');
+      j.alert.setVisible(j.ids.some((id) => andarPedeVoce(this.world, id)));
+    }
   }
 
   /**
@@ -938,7 +997,8 @@ export class TownScene extends Phaser.Scene {
   }
 
   private visibleSessions(): Session[] {
-    const owners = [null, ...this.world.projects.map((p) => p.id)];
+    // Quem trabalha num andar (worktree) fica só dentro dele, fora do mapa (decisão do usuário, 30/11/2026).
+    const owners = [null, ...casasDoMapa(this.world.projects).map((p) => p.id)];
     return owners.flatMap((id) => yardResidents(this.world, id));
   }
 

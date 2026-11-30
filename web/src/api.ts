@@ -5,8 +5,8 @@ export interface FileChange {
   status: string;
 }
 
-/** Provedor da API: decide a roupa do morador (quente no Claude, fria no DeepSeek). */
-export type Provedor = 'claude' | 'deepseek';
+/** Provedor da API: decide a roupa do morador (quente no Claude, fria no DeepSeek, verde no Gemini). */
+export type Provedor = 'claude' | 'deepseek' | 'gemini';
 /** Finalidade da conta: casa pessoal só abre contas pessoais; casa de trabalho, contas de trabalho. */
 export type Finalidade = 'pessoal' | 'trabalho';
 
@@ -31,6 +31,11 @@ export interface Project {
   name: string;
   path: string;
   isGit: boolean;
+  /**
+   * Worktree ligada: id da casa do repositório principal, de que ela é um andar (WT-1, 30/11/2026); não vira casa no mapa.
+   * null = repositório comum. Opcional na janela do servidor antigo.
+   */
+  casaPrincipal?: string | null;
   /** Conta que abre a casa por padrão (pela raiz; sem raiz, o Claude). Opcional só na janela do servidor antigo. */
   contaPadrao?: ContaResumo;
   /** Contas que a casa oferece na sessão nova (as da mesma finalidade da padrão; a pessoal, também as DeepSeek de trabalho). Opcional na janela do servidor antigo. */
@@ -261,6 +266,24 @@ export function poraoPrecisaDeVoce(world: World, projectId: string): boolean {
     world.sessions.some((s) => s.projectId === projectId && s.porao && s.live && (s.status === 'permission' || (s.porao.papel === 'maestro' && s.id in world.maestroChamando)))
   );
 }
+
+/** Casas desenhadas no mapa: a worktree que é andar de outra casa fica de fora (WT-1, 30/11/2026). */
+export const casasDoMapa = (projects: Project[]): Project[] => projects.filter((p) => !p.casaPrincipal);
+
+/** Andares da casa: as worktrees cujo repositório principal é ela, em ordem de branch. */
+export const andaresDa = (world: World, projectId: string): Project[] =>
+  world.projects.filter((p) => p.casaPrincipal === projectId).sort((a, b) => (a.branch ?? a.name).localeCompare(b.branch ?? b.name));
+
+/** Nome do andar na janelinha, na escada e no HUD: a branch da worktree (sem ela, o nome da pasta). */
+export const nomeDoAndar = (andar: Project): string => andar.branch ?? andar.name;
+
+/** Janelinha do andar acesa: alguma sessão da sala do andar rodando (como a janela da casa, sem o porão). */
+export const andarAceso = (world: World, projectId: string): boolean =>
+  world.sessions.some((s) => s.projectId === projectId && s.live && daCasa(s));
+
+/** ❗ na janelinha e na escada: alguém do andar pede permissão, na sala ou no porão (decisão do usuário, 30/11/2026). */
+export const andarPedeVoce = (world: World, projectId: string): boolean =>
+  world.sessions.some((s) => s.projectId === projectId && s.live && daCasa(s) && s.status === 'permission') || poraoPrecisaDeVoce(world, projectId);
 
 /**
  * O maestro está regendo (04/11/2026): alguma sessão de tarefa do projeto está viva e não parou. Enquanto isso, o clique
@@ -757,7 +780,7 @@ export const api = {
   pedidoPorao: (id: string) => request<{ estado: string; critica: CriticaDoCartao | null }>('GET', `/api/porao/pedidos/${encodeURIComponent(id)}`),
   recusarPedido: (id: string) => request<{ estado: string }>('POST', `/api/porao/pedidos/${encodeURIComponent(id)}/recusar`),
   novoMaestro: (projectId: string) => request<{ sessionId: string; projectId: string }>('POST', '/api/porao/maestro', { projectId }),
-  /** `conta`: nome da conta escolhida na tela (Claude, DeepSeek pessoal, DeepSeek trabalho); sem ela, a padrão da casa. */
+  /** `conta`: nome da conta escolhida na tela (Claude, DeepSeek, Gemini); sem ela, a padrão da casa. */
   newSession: (project?: string, conta?: string) => request<{ sessionId: string; cwd: string }>('POST', '/api/sessions', { project, conta }),
   /** Encerra e apaga a conversa de vez. */
   deleteSession: (id: string) => request('DELETE', `/api/sessions/${id}`),

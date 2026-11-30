@@ -161,7 +161,7 @@ export function openProject(project: Project, aviso?: string) {
     setTimeout(reabrir, 1500);
   }
 
-  // Sessão nova: um botão só; a tela seguinte escolhe a conta (Claude, DeepSeek pessoal ou DeepSeek trabalho).
+  // Sessão nova: um botão só; a tela seguinte escolhe a conta (Claude, DeepSeek ou Gemini).
   panel.body.querySelector('.acoes-casa')!.append(
     button('Nova sessão', () => openNovaSessao({ project, voltar: () => openProject(project) }), 'primary'),
     button('Abrir no VS Code', () => api.openVsCode(project.id)),

@@ -902,6 +902,24 @@ function signBoard(scene: Phaser.Scene) {
   add(scene, 'signpost', c);
 }
 
+/**
+ * Janelinha de mansarda no telhado (WT-1, 30/11/2026): um andar da casa, que é uma worktree do repositório. Telhadinho
+ * em duas águas e a janela; `lit` = alguma sessão rodando no andar.
+ */
+function dormer(scene: Phaser.Scene, key: string, lit: boolean) {
+  const { c, ctx } = makeCanvas(11, 11);
+  for (let y = 0; y < 6; y++) rect(ctx, 5 - y, y, 1 + y * 2, 1, y === 5 ? '#4a2a12' : '#6b4220');
+  rect(ctx, 4, 2, 1, 1, '#8d5f30');
+  rect(ctx, 3, 3, 1, 1, '#8d5f30');
+  rect(ctx, 1, 6, 9, 5, '#b9854a');
+  rect(ctx, 2, 6, 7, 4, '#4a2a12');
+  rect(ctx, 3, 7, 5, 3, lit ? '#ffd76a' : '#8fc8de');
+  rect(ctx, 3, 7, 2, 1, lit ? '#fff1b8' : '#c6e8f2');
+  rect(ctx, 5, 7, 1, 3, '#4a2a12');
+  outline(ctx, 11, 11);
+  add(scene, key, c);
+}
+
 function glow(scene: Phaser.Scene) {
   const { c, ctx } = makeCanvas(10, 8);
   rect(ctx, 0, 0, 10, 8, '#ffd76a');
@@ -1024,6 +1042,8 @@ export function generateTextures(scene: Phaser.Scene) {
   plazaRing(scene);
   signBoard(scene);
   glow(scene);
+  dormer(scene, 'dormer', false);
+  dormer(scene, 'dormer-lit', true);
   bubble(scene);
   bubbleIcones(scene);
   talk(scene);

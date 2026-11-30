@@ -35,7 +35,8 @@ const uninstall = process.argv.includes('--uninstall');
 const notes: string[] = [];
 const config = loadConfig();
 const PADRAO = path.join(os.homedir(), '.claude');
-const perfis = [...new Set([PADRAO, ...config.contas.map((c) => c.configDir)])];
+// Só os perfis do Claude Code: a conta Gemini (Antigravity CLI, ~/.gemini) tem hooks próprios (30/11/2026).
+const perfis = [...new Set([PADRAO, ...config.contas.filter((c) => c.provedor !== 'gemini').map((c) => c.configDir)])];
 
 for (const perfilDir of perfis) {
   const SETTINGS = path.join(perfilDir, 'settings.json');

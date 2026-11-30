@@ -44,7 +44,7 @@ describe('lookFor: aparência combina com a marca do nome (decisão do usuário,
 describe('lookFor: roupa quente no Claude, fria no DeepSeek (decisão do usuário, 02/11/2026)', () => {
   const generos: Genero[] = ['f', 'm', null];
   test('cada peça de roupa sai da paleta do provedor', () => {
-    for (const provedor of ['claude', 'deepseek'] as const) {
+    for (const provedor of ['claude', 'deepseek', 'gemini'] as const) {
       const P = paletaDo(provedor);
       for (const g of generos)
         for (const id of ids) {
@@ -58,11 +58,11 @@ describe('lookFor: roupa quente no Claude, fria no DeepSeek (decisão do usuári
     }
   });
 
-  test('as duas paletas não têm cor em comum', () => {
-    const q = paletaDo('claude');
-    const f = paletaDo('deepseek');
-    const quentes = new Set([...q.shirts, ...q.pants, ...q.accents, ...q.jackets]);
-    for (const c of [...f.shirts, ...f.pants, ...f.accents, ...f.jackets]) assert.ok(!quentes.has(c), c);
+  test('as três paletas (Claude, DeepSeek e Gemini, 30/11/2026) não têm cor em comum', () => {
+    const cores = (p: ReturnType<typeof paletaDo>) => new Set([...p.shirts, ...p.pants, ...p.accents, ...p.jackets]);
+    const [q, f, v] = (['claude', 'deepseek', 'gemini'] as const).map((p) => cores(paletaDo(p)));
+    for (const c of f) assert.ok(!q.has(c), c);
+    for (const c of v) assert.ok(!q.has(c) && !f.has(c), c);
   });
 
   test('o provedor não mexe em pele, cabelo, olhos, penteado nem no corte da roupa', () => {
@@ -70,6 +70,8 @@ describe('lookFor: roupa quente no Claude, fria no DeepSeek (decisão do usuári
       for (const id of ids) {
         const a = lookFor(id, g, 'claude');
         const b = lookFor(id, g, 'deepseek');
+        const c = lookFor(id, g, 'gemini');
+        assert.deepEqual([b.skin, b.hair, b.eye, b.style, b.outfit, b.headwear], [c.skin, c.hair, c.eye, c.style, c.outfit, c.headwear]);
         assert.deepEqual([a.skin, a.hair, a.eye, a.style, a.outfit, a.headwear, a.glasses, a.beard, !!a.scarf], [b.skin, b.hair, b.eye, b.style, b.outfit, b.headwear, b.glasses, b.beard, !!b.scarf]);
       }
   });

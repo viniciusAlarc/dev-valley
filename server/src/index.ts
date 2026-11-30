@@ -88,6 +88,8 @@ const contaDaSessaoDe = (s: { id: string; cwd: string; file: string | null }): C
 async function abrirSessao({ sessionId, cwd, prompt, permitir, settings, conta }: { sessionId: string; cwd: string; prompt: string; permitir: string[]; settings?: string; conta?: Conta | null }) {
   const ambiente = await ambienteDoTerminal(cwd, config, conta);
   if ('erro' in ambiente) return ambiente.erro;
+  // Porão, roteiro e bastão dependem do Claude Code (primeira mensagem, regras e hooks da tarefa): o `agy` não abre aqui.
+  if (ambiente.programa === 'agy') return 'Sessões abertas sozinhas pela vila (porão, roteiro, bastão) ainda não rodam no Gemini.';
   terminals.start({ sessionId, cwd, mode: 'new', prompt, permitir, settings, env: ambiente.env, cols: 120, rows: 32 });
   return null;
 }
@@ -224,7 +226,7 @@ server.on('upgrade', (req, socket, head) => {
       // Conta exata: a conversa salva manda; sem ela, a escolha da abertura; senão, a raiz da pasta. Não abre se a conta
       // DeepSeek escolhida está sem configuração (perfil.ts).
       const ambiente = terminals.has(sessionId)
-        ? { env: {} }
+        ? { env: {}, programa: 'claude' as const }
         : await ambienteDoTerminal(cwd, config, contaDaSessaoDe({ id: sessionId, cwd, file: known?.file ?? null }));
       if ('erro' in ambiente) {
         ws.send(`\r\n\x1b[31m[${ambiente.erro} O terminal não abriu, para não usar a licença do trabalho.]\x1b[0m\r\n`);
@@ -240,6 +242,7 @@ server.on('upgrade', (req, socket, head) => {
       if (known) await quarto.acordar([sessionId]);
       terminals.attach(ws, {
         env: { ...ambiente.env, ...porta },
+        programa: ambiente.programa,
         sessionId,
         cwd,
         mode: known ? 'resume' : 'new',

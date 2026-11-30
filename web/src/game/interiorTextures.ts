@@ -453,6 +453,7 @@ export function generateInteriorTextures(scene: Phaser.Scene) {
   SEED_COLORS.forEach((color, i) => seedPacket(scene, `seedPacket${i}`, color));
   trashCan(scene);
   paperBall(scene);
+  stairs(scene);
 }
 
 // ---------------- biblioteca ----------------
@@ -1069,6 +1070,31 @@ function bedroomDoor(scene: Phaser.Scene) {
   rect(ctx, 5, 8, 2, 2, '#f2e6c4');
   rect(ctx, 6, 8, 1, 1, '#1d2b4a');
   add(scene, 'bedroomDoor', c);
+}
+
+/**
+ * Escada dos andares (WT-1, 30/11/2026) encostada na parede esquerda da sala, espelhando a porta do quarto: degraus de
+ * madeira subindo da direita para a esquerda, com o corrimão por cima.
+ */
+function stairs(scene: Phaser.Scene) {
+  const W = 20;
+  const H = 34;
+  const STEPS = 6;
+  const { c, ctx } = makeCanvas(W, H);
+  rect(ctx, 0, 0, 4, H, '#3a2412');
+  for (let i = 0; i < STEPS; i++) {
+    const y = H - 5 - i * 5;
+    const x = 2;
+    const w = W - 2 - i * 2;
+    rect(ctx, x, y, w, 5, '#8f5f30');
+    rect(ctx, x, y, w, 1, '#b9854a');
+    rect(ctx, x + w - 1, y, 1, 5, '#6b4220');
+  }
+  // corrimão em diagonal, com o pilar no pé da escada
+  for (let t = 0; t <= 10; t++) rect(ctx, W - 2 - t, 22 - Math.round(t * 2.2), 1, 2, '#5e3a1c');
+  rect(ctx, W - 3, 22, 2, 8, '#5e3a1c');
+  rect(ctx, W - 3, 21, 2, 1, '#e8c252');
+  add(scene, 'stairs', c);
 }
 
 export function generateQuartoTextures(scene: Phaser.Scene) {

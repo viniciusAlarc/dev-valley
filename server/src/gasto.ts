@@ -11,7 +11,7 @@ import { resumoDe, type ContaResumo, type Project } from './world.js';
  *  - peso de cada resposta = entrada + saída + criação de cache + leitura de cache ÷ 10 (a proporção de preço da API).
  *    Não é custo em reais (o plano é assinatura): é o peso de um projeto em relação aos outros;
  *  - janela = a semana do plano (a mesma dos limites da clínica); sem esse dado, os últimos 7 dias;
- *  - cada conta (Claude, DeepSeek pessoal, DeepSeek trabalho) em lista separada (decisão do usuário, 19/11/2026), para
+ *  - cada conta (Claude, DeepSeek; o Gemini ainda não, GM-1) em lista separada (decisão do usuário, 19/11/2026), para
  *    ver o peso de cada assinatura sem somar uma na outra.
  *
  * Lê os `.jsonl` das conversas de todas as contas (inclusive subagentes) de forma incremental: guarda por arquivo até onde

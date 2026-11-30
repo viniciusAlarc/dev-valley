@@ -40,9 +40,29 @@ describe('contas do Claude Code (01/11/2026; redesenhadas em 19/11/2026)', () =>
     assert.equal(contaPadraoDe('/x/pessoais/app', { contas: [CONTA_CLAUDE] }), CONTA_CLAUDE);
   });
 
-  it('a casa oferece as contas da mesma finalidade: pessoal, as pessoais e as DeepSeek de trabalho (25/11/2026); trabalho, Claude e as de trabalho', () => {
-    assert.deepEqual(contasDaCasa('/x/pessoais/app', CONFIG), [PESSOAL, TRABALHO]);
+  it('a casa oferece só as contas da mesma finalidade (30/11/2026): pessoal, as pessoais; trabalho, Claude e as de trabalho', () => {
+    assert.deepEqual(contasDaCasa('/x/pessoais/app', CONFIG), [PESSOAL]);
     assert.deepEqual(contasDaCasa('/x/trabalho/app', CONFIG), [CONTA_CLAUDE, TRABALHO]);
+    const gemini = conta('Gemini pessoal', '/x/gemini', { provedor: 'gemini', roots: ['/x/pessoais'], finalidade: 'pessoal' });
+    assert.deepEqual(contasDaCasa('/x/pessoais/app', { contas: [CONTA_CLAUDE, gemini, TRABALHO] }), [gemini]);
+  });
+
+  it('a conta Gemini não é perfil do Claude Code: fora das pastas de conversa e dos arquivos (30/11/2026)', () => {
+    const gemini = conta('Gemini pessoal', '/x/gemini', { provedor: 'gemini', roots: ['/x/pessoais'], finalidade: 'pessoal' });
+    const cfg = { contas: [CONTA_CLAUDE, gemini, TRABALHO] };
+    assert.deepEqual(projectsDirs(cfg), [CLAUDE_PROJECTS_DIR, path.join('/x/extra', 'projects')]);
+    assert.equal(contaDoArquivo('/x/gemini/projects/app/1.jsonl', cfg), null);
+  });
+
+  it('o terminal da conta Gemini abre o agy sem CLAUDE_CONFIG_DIR, e só com o agy instalado (30/11/2026)', async () => {
+    const gemini = conta('Gemini pessoal', '/x/gemini', { provedor: 'gemini', roots: ['/x/pessoais'], finalidade: 'pessoal' });
+    const cfg = { contas: [CONTA_CLAUDE, gemini] };
+    assert.deepEqual(await ambienteDoTerminal('/x/pessoais/app', cfg, null, () => '/bin/agy'), {
+      env: { CLAUDE_CONFIG_DIR: undefined },
+      programa: 'agy',
+    });
+    const semAgy = await ambienteDoTerminal('/x/pessoais/app', cfg, null, () => null);
+    assert.ok('erro' in semAgy && /agy/.test(semAgy.erro));
   });
 
   it('lê as conversas de todas as contas, com a do Claude primeiro', () => {
@@ -73,11 +93,11 @@ describe('contas do Claude Code (01/11/2026; redesenhadas em 19/11/2026)', () =>
     const cfg = {
       contas: [CONTA_CLAUDE, conta('DeepSeek pessoal', pessoal, { roots: ['/x/pessoais'], finalidade: 'pessoal' }), conta('DeepSeek trabalho', extra)],
     };
-    assert.deepEqual(await ambienteDoTerminal('/x/pessoais/app', cfg), { env: { CLAUDE_CONFIG_DIR: pessoal } });
-    assert.deepEqual(await ambienteDoTerminal('/x/trabalho/app', cfg), { env: { CLAUDE_CONFIG_DIR: undefined } });
-    assert.deepEqual(await ambienteDoTerminal('/x/trabalho/app', cfg, cfg.contas[2]), { env: { CLAUDE_CONFIG_DIR: extra } });
+    assert.deepEqual(await ambienteDoTerminal('/x/pessoais/app', cfg), { env: { CLAUDE_CONFIG_DIR: pessoal }, programa: 'claude' });
+    assert.deepEqual(await ambienteDoTerminal('/x/trabalho/app', cfg), { env: { CLAUDE_CONFIG_DIR: undefined }, programa: 'claude' });
+    assert.deepEqual(await ambienteDoTerminal('/x/trabalho/app', cfg, cfg.contas[2]), { env: { CLAUDE_CONFIG_DIR: extra }, programa: 'claude' });
     // Escolha explícita do Claude numa pasta pessoal: o herdado sai (a trava da casa é a rota, nunca o ambiente).
-    assert.deepEqual(await ambienteDoTerminal('/x/pessoais/app', cfg, CONTA_CLAUDE), { env: { CLAUDE_CONFIG_DIR: undefined } });
+    assert.deepEqual(await ambienteDoTerminal('/x/pessoais/app', cfg, CONTA_CLAUDE), { env: { CLAUDE_CONFIG_DIR: undefined }, programa: 'claude' });
     const quebrado = { contas: [CONTA_CLAUDE, conta('DeepSeek pessoal', await projeto(), { roots: ['/x/pessoais'], finalidade: 'pessoal' })] };
     assert.ok('erro' in (await ambienteDoTerminal('/x/pessoais/app', quebrado)));
   });

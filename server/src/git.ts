@@ -38,11 +38,20 @@ export async function isGitRepo(dir: string): Promise<boolean> {
  * O repositório principal, um submódulo ou uma pasta sem git respondem `false`.
  */
 export async function isWorktree(cwd: string): Promise<boolean> {
+  return (await repositorioPrincipal(cwd)) !== null;
+}
+
+/**
+ * Pasta do repositório principal de uma worktree ligada: a pasta acima do `--git-common-dir` (o `.git` comum). Para o
+ * repositório principal, um submódulo ou uma pasta sem git, `null`. Usado para a worktree virar andar da casa (WT-1).
+ */
+export async function repositorioPrincipal(cwd: string): Promise<string | null> {
   try {
     const [gitDir, comum] = (await git(cwd, ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'])).trim().split('\n');
-    return !!gitDir && !!comum && path.resolve(gitDir) !== path.resolve(comum);
+    if (!gitDir || !comum || path.resolve(gitDir) === path.resolve(comum)) return null;
+    return path.dirname(path.resolve(comum));
   } catch {
-    return false;
+    return null;
   }
 }
 

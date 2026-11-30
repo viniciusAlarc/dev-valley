@@ -1,4 +1,4 @@
-# Contas do Claude Code: Claude, DeepSeek pessoal e DeepSeek trabalho
+# Contas: Claude, DeepSeek e Gemini
 
 > Implementado em 01/11/2026; **redesenhado em 19/11/2026**, com a segunda assinatura do DeepSeek. Código em
 > `server/src/perfil.ts` e `server/src/config.ts`; testes em `server/tests/perfil.test.ts`.
@@ -54,6 +54,13 @@ deixaram de ser a mesma coisa: o que antes era um “perfil extra” virou uma *
 | D15 | (19/11/2026, noite) Os agentes que **só leem** (bibliotecária, jornaleiro, jornaleiro da conversa, escrevente, médica e maestro mirim) respondem na conta **DeepSeek trabalho**, escolhida em `agentes.conta` do config local, para continuarem disponíveis quando o Claude está no limite. O **administrador**, único que edita arquivos, continua no Claude; o **maestro** (sessão do porão) fica como está. |
 | D16 | (24/11/2026) O `CLAUDE.md`, `skills/`, `agents/` e `rules/` das contas DeepSeek (`~/.claude-pessoal`, `~/.claude-deepseek`) são **links** para os do `~/.claude`: o que nasce numa conta vale nas três. O que havia antes ficou em `backups/antes-dos-links-*` de cada conta. Plugins continuam por conta (`installed_plugins.json` de cada uma). |
 | D17 | (24/11/2026) O esforço padrão das contas DeepSeek na vila é **high**: saiu o `CLAUDE_CODE_EFFORT_LEVEL: "max"` do `env` dos dois `settings.json` (era ele que forçava toda sessão e impedia o `/effort` de mudar), e o `modelSettings.deepseek-flash.effortLevel` ficou `high` nas duas contas. Terminais e agentes da vila leem o `settings.json` da conta a cada processo novo; sessão já aberta mantém o esforço com que nasceu. |
+
+### Gemini no lugar da DeepSeek pessoal (30/11/2026)
+
+| # | Decisão |
+|---|---|
+| D18 | A conta **DeepSeek pessoal** sai de vez; a casa pessoal abre só a **Gemini** (provedor `gemini`, `configDir` `~/.gemini`), que no terminal abre o Antigravity CLI (`agy`), não o `claude`. Substitui a parte de D12/25/11 em que a casa pessoal oferecia também as DeepSeek de trabalho. A conta Gemini fica fora de tudo o que é do Claude Code (pastas de conversa, plugins, `hooks:install`, consultas dos agentes). Estudo e fases em `docs-dev/context/gemini-casas-pessoais.md`. |
+| D19 | Nomes na tela (substitui D10): **DeepSeek** (a de `~/.claude-deepseek`, antiga "DeepSeek trabalho") e **Gemini**. Com uma conta por provedor, o nome não diz a finalidade; ela fica no config (`finalidade`). `agentes.conta` passou a `DeepSeek`. |
 
 ## Como funciona
 

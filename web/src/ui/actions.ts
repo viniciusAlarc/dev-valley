@@ -14,6 +14,7 @@ import { carregarContagemDeNotas, notasNoQuadro, openQuadroDeNotas } from './not
 import { openProject } from './project';
 import { openRetrabalho } from './retrabalho';
 import { openSementes } from './sementes';
+import { openAndares } from './andares';
 import { openQuadro } from './quadro';
 import { openPombal } from './pombal';
 import { openEncerrarRodada, openPedidoPorao, openQuadroRodada } from './porao';
@@ -135,6 +136,10 @@ export const ui = {
   openSementes(project: Project) {
     this.hideTooltip();
     openSementes(project);
+  },
+  openAndares(casa: Project, subir: (andarId: string) => void) {
+    this.hideTooltip();
+    openAndares(casa, subir);
   },
   openLareira(project: Project) {
     this.hideTooltip();

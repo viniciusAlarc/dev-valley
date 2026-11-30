@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { activityOf, estadoLareira, getWorld, naSala, noQuarto, onWorld, poraoPrecisaDeVoce, rodadaEmAndamento, type AgentSummary, type Project, type Session, type World } from '../api';
+import { activityOf, andaresDa, andarPedeVoce, estadoLareira, getWorld, nomeDoAndar, naSala, noQuarto, onWorld, poraoPrecisaDeVoce, rodadaEmAndamento, type AgentSummary, type Project, type Session, type World } from '../api';
 import { ui } from '../ui/actions';
 import { AgentNpc, CONVERSA_DX, makeInteractive, TALK_Y, VillagerView } from './common';
 import { generateInteriorTextures, generatePoraoTextures, generateQuartoTextures, SEED_COLORS, SHELF_BOOKS } from './interiorTextures';
@@ -52,6 +52,8 @@ const TRASH_IN: [number, number][] = [[-4, -14], [0, -14], [4, -14], [-2, -17], 
 const TRASH_FLOOR: [number, number][] = [[-12, 0], [-19, -3], [-14, -7], [-25, 1]];
 /** Alçapão do porão (MA-1) no canto de baixo à esquerda, espelhando a lixeira: rente ao chão, quem passeia pisa nele. */
 const TRAPDOOR_X = 22;
+/** Escada dos andares (WT-1) na parede esquerda, espelhando a porta do quarto; só em casa com andar ou dentro de um. */
+const STAIRS_X = 11;
 /** Mesinhas dos agentes do projeto na sala de estar: duas à direita do sofá, depois duas à esquerda (o sofá ocupa 116–172). */
 const AGENT_TABLE_X = [246, 210, 48, 84];
 
@@ -99,6 +101,8 @@ export class InteriorScene extends Phaser.Scene {
   /** Alçapão do porão e o ❗ dele (MA-1, fase 4): aceso com rodada em andamento, ❗ quando o porão precisa de você. */
   private alcapao?: Phaser.GameObjects.Image;
   private alcapaoAviso?: Phaser.GameObjects.Image;
+  /** ❗ na escada do térreo: alguém de algum andar pede permissão (WT-1). */
+  private escadaAviso?: Phaser.GameObjects.Image;
   private balls: Phaser.GameObjects.Image[] = [];
   private ballsKey = '';
   private unsubscribe?: () => void;
@@ -135,7 +139,7 @@ export class InteriorScene extends Phaser.Scene {
     // Voltando do porão: a placa do HUD volta a ser a da casa.
     this.events.on(Phaser.Scenes.Events.WAKE, () => {
       const p = this.project(getWorld());
-      if (p) ui.setLocation(p.name);
+      if (p) ui.setLocation(this.nomeDoLugar(p, getWorld()));
       this.cameras.main.fadeIn(250);
     });
     this.applyWorld(getWorld());
@@ -144,6 +148,28 @@ export class InteriorScene extends Phaser.Scene {
 
   private project(world: World): Project | undefined {
     return world.projects.find((p) => p.id === this.projectId);
+  }
+
+  /** Placa do HUD: a casa, ou "casa › andar <branch>" dentro de um andar (WT-1). */
+  private nomeDoLugar(project: Project, world: World): string {
+    if (!project.casaPrincipal) return project.name;
+    const casa = world.projects.find((p) => p.id === project.casaPrincipal);
+    return `${casa?.name ?? project.name} › andar ${nomeDoAndar(project)}`;
+  }
+
+  /**
+   * Sobe a um andar ou desce ao térreo pela escada (WT-1): a mesma cena, só com o projeto da worktree no lugar. A sala
+   * é remontada do zero, como quando chega ou sai alguém.
+   */
+  private irPara(projectId: string) {
+    ui.hideTooltip();
+    this.cameras.main.fadeOut(200);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.projectId = projectId;
+      this.signature = '';
+      this.applyWorld(getWorld());
+      this.cameras.main.fadeIn(200);
+    });
   }
 
   private leave() {
@@ -195,7 +221,11 @@ export class InteriorScene extends Phaser.Scene {
     const sessions = world.sessions.filter((s) => s.projectId === this.projectId && naSala(s));
     const placement = this.place(sessions);
     placement.agents = world.agents.filter((a) => a.projectId === this.projectId && !a.managed).slice(0, AGENT_TABLE_X.length);
+    const andares = andaresDa(world, this.projectId);
     const signature = JSON.stringify([
+      // a escada aparece ou some quando a casa ganha ou perde andar
+      andares.map((a) => a.id),
+      project.casaPrincipal ?? null,
       placement.agents.map((a) => a.path),
       placement.desks.map((s) => s?.id ?? '-'),
       placement.sofa.map((s) => s.id),
@@ -214,6 +244,7 @@ export class InteriorScene extends Phaser.Scene {
     this.lightFireplace(project);
     this.alcapao?.setTexture(rodadaEmAndamento(world, this.projectId) ? 'trapdoorLit' : 'trapdoor');
     this.alcapaoAviso?.setVisible(poraoPrecisaDeVoce(world, this.projectId));
+    this.escadaAviso?.setVisible(andares.some((a) => andarPedeVoce(world, a.id)));
     for (const s of sessions) this.villagers.get(s.id)?.update(s);
     this.syncConversas(world);
     for (const [id, monitor] of this.monitors) {
@@ -255,7 +286,7 @@ export class InteriorScene extends Phaser.Scene {
     frame.fillStyle(0x3a2412).fillRect(0, H - 4, W / 2 - 18, 4).fillRect(W / 2 + 18, H - 4, W / 2 - 18, 4);
 
     this.add.image(WINDOW_X, 22, 'wallWindow').setDepth(-18);
-    ui.setLocation(project.name);
+    ui.setLocation(this.nomeDoLugar(project, getWorld()));
     const shelf = this.prop('bookshelf', SHELF_X, SHELF_Y);
     makeInteractive(
       shelf,
@@ -371,6 +402,33 @@ export class InteriorScene extends Phaser.Scene {
       },
       () => this.entrarNoQuarto(),
     );
+
+    // Escada dos andares (WT-1, 30/11/2026) na parede esquerda: no térreo sobe a um andar (worktree), no andar desce.
+    this.escadaAviso = undefined;
+    const casaPrincipal = project.casaPrincipal;
+    if (casaPrincipal || andaresDa(getWorld(), this.projectId).length) {
+      const escada = this.add.image(STAIRS_X, loungeTop + 4, 'stairs').setOrigin(0.5, 1).setDepth(loungeTop + 4);
+      if (casaPrincipal) {
+        makeInteractive(
+          escada,
+          () => `Escada — você está no andar ${nomeDoAndar(project)} (worktree); clique para descer ao térreo`,
+          () => this.irPara(casaPrincipal),
+        );
+      } else {
+        this.escadaAviso = this.add.image(STAIRS_X + 4, loungeTop - 36, 'alert').setDepth(100000).setVisible(false);
+        this.tweens.add({ targets: this.escadaAviso, y: loungeTop - 38, yoyo: true, repeat: -1, duration: 400 });
+        makeInteractive(
+          escada,
+          () => {
+            const w = getWorld();
+            const andares = andaresDa(w, this.projectId);
+            const pede = andares.some((a) => andarPedeVoce(w, a.id)) ? '\n❗ Alguém de um andar pede permissão' : '';
+            return `Escada — ${andares.length} andar(es): ${andares.map(nomeDoAndar).join(', ')} — clique para subir${pede}`;
+          },
+          () => ui.openAndares(this.project(getWorld()) ?? project, (id) => this.irPara(id)),
+        );
+      }
+    }
 
     // ---- mesas de trabalho ----
     placement.desks.forEach((session, i) => {

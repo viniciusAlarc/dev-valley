@@ -52,7 +52,8 @@ const SKINS = ['#f7d3b0', '#eab48a', '#c98e62', '#9a6340', '#6e4429'];
 const HAIRS = ['#4a2c17', '#e0b252', '#a3431f', '#26201f', '#efe4d2', '#7b4fb0', '#d0662f', '#3f6fb5', '#e48aa8'];
 /**
  * Roupas por provedor (decisão do usuário, 02/11/2026; vocabulário de 19/11/2026): sessão do Claude veste tons quentes
- * (laranja da Anthropic) e sessão do DeepSeek veste tons frios (azul do DeepSeek). Vale para camisa, calça, jaqueta,
+ * (laranja da Anthropic), sessão do DeepSeek veste tons frios (azul do DeepSeek) e sessão do Gemini veste verdes
+ * (decisão do usuário, 30/11/2026; os verde-azulados saíram da fria para as duas não se confundirem). Vale para camisa, calça, jaqueta,
  * acessório e lenço; pele, cabelo e olhos não mudam. Peças neutras (avental, cinto, sapato, palha do chapéu) ficam.
  */
 type Paleta = { shirts: string[]; pants: string[]; accents: string[]; jackets: string[] };
@@ -64,14 +65,20 @@ const QUENTE: Paleta = {
   jackets: ['#6b4426', '#7a2e3a', '#a0522d', '#8a5a2b', '#b5452f'],
 };
 const FRIA: Paleta = {
-  shirts: ['#4d6bfe', '#3b8fd6', '#1abc9c', '#5d6d7e', '#2e86ab', '#48c9d6', '#6c8ebf', '#2c6e8a'],
-  pants: ['#3c4a7d', '#33585a', '#2f3640', '#2c3e66', '#3d5a73', '#25475e'],
-  accents: ['#2e6fb5', '#4d6bfe', '#1abc9c', '#48c9d6', '#5d6d7e', '#2c3e66'],
-  jackets: ['#3b5b8c', '#2c4a5e', '#33585a', '#2c3e66', '#3a55c8'],
+  shirts: ['#4d6bfe', '#3b8fd6', '#5b7fd6', '#5d6d7e', '#2e86ab', '#48c9d6', '#6c8ebf', '#2c6e8a'],
+  pants: ['#3c4a7d', '#34406b', '#2f3640', '#2c3e66', '#3d5a73', '#25475e'],
+  accents: ['#2e6fb5', '#4d6bfe', '#5b7fd6', '#48c9d6', '#5d6d7e', '#2c3e66'],
+  jackets: ['#3b5b8c', '#2c4a5e', '#34406b', '#2c3e66', '#3a55c8'],
 };
-/** Provedor da conta da sessão (servidor, `config.ts`): DeepSeek veste frio, Claude veste quente. */
-export type Provedor = 'claude' | 'deepseek';
-export const paletaDo = (provedor: Provedor): Paleta => (provedor === 'deepseek' ? FRIA : QUENTE);
+const VERDE: Paleta = {
+  shirts: ['#3ea55a', '#5cb85c', '#8bc34a', '#2e8b57', '#6aa84f', '#a4c639', '#4caf50', '#3d7a3a'],
+  pants: ['#3b4a2a', '#4a5a2f', '#2f4a32', '#556b2f', '#35482d', '#4d4a2a'],
+  accents: ['#2e7d32', '#8bc34a', '#c0d84a', '#3ea55a', '#6aa84f', '#556b2f'],
+  jackets: ['#3d5a2a', '#2f5a3a', '#556b2f', '#4a6a3a', '#2e6b3f'],
+};
+/** Provedor da conta da sessão (servidor, `config.ts`): DeepSeek veste frio, Gemini veste verde, Claude veste quente. */
+export type Provedor = 'claude' | 'deepseek' | 'gemini';
+export const paletaDo = (provedor: Provedor): Paleta => (provedor === 'deepseek' ? FRIA : provedor === 'gemini' ? VERDE : QUENTE);
 const EYES = ['#2b1d14', '#2f4f7a', '#2f6a3a', '#5a3a1a'];
 /** Armação dos óculos de grau (os escuros são só dos agentes, regra 8). */
 const FRAMES = ['#2b1d14', '#7a5a3a', '#c9a227', '#8a8f98'];

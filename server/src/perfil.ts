@@ -4,11 +4,12 @@
  * continua o de antes: não gastar a licença do trabalho com coisa pessoal, sem fronteira de dados.
  *
  * A casa escolhe a conta pela raiz (`roots`): a casa pessoal abre na conta pessoal, o resto no Claude. Toda sessão nova
- * pode escolher outra conta do mesmo tipo (pessoal ou trabalho) na tela do painel da casa; a casa pessoal aceita também
- * as DeepSeek de trabalho (25/11/2026). A escolha vale só para ela.
+ * pode escolher outra conta do mesmo tipo (pessoal ou trabalho) na tela do painel da casa. A escolha vale só para ela.
+ * Desde 30/11/2026 a conta pessoal é o Gemini (Antigravity CLI, `agy`), que não é perfil do Claude Code: fica fora das
+ * pastas de conversa e dos plugins do Claude Code, e o terminal dela abre o `agy`.
  * Ao retomar, a pasta da conversa (`.jsonl`) manda, nunca a pasta do projeto.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { CLAUDE_PROJECTS_DIR, CONTA_CLAUDE, type Config, type Conta } from './config.js';
 
@@ -34,14 +35,20 @@ export function contaPadraoDe(dir: string, config: Pick<Config, 'contas'>): Cont
 }
 
 /**
- * As contas que a casa oferece: as da mesma finalidade da conta padrão (pessoal ou trabalho). A casa pessoal oferece
- * também as DeepSeek de trabalho (decisão do usuário, 25/11/2026); o Claude segue fora dela, que é a licença do trabalho.
+ * As contas que a casa oferece: as da mesma finalidade da conta padrão (pessoal ou trabalho). A casa pessoal abre só as
+ * pessoais, que hoje são o Gemini (decisão do usuário, 30/11/2026; substitui a de 25/11, que oferecia também as
+ * DeepSeek de trabalho); o Claude segue fora dela, que é a licença do trabalho.
  */
 export function contasDaCasa(dir: string, config: Pick<Config, 'contas'>): Conta[] {
   const padrao = contaPadraoDe(dir, config);
-  const pessoal = padrao.finalidade === 'pessoal';
-  return contasDe(config).filter((c) => c.finalidade === padrao.finalidade || (pessoal && c.provedor === 'deepseek'));
+  return contasDe(config).filter((c) => c.finalidade === padrao.finalidade);
 }
+
+/** A conta é um perfil do Claude Code (Claude ou DeepSeek); o Gemini roda no Antigravity CLI. */
+export const ehClaudeCode = (c: Pick<Conta, 'provedor'>) => c.provedor !== 'gemini';
+
+/** Só as contas que são perfis do Claude Code: as que têm `projects/`, plugins e `settings.json` do Claude Code. */
+export const contasClaudeCode = (config: Pick<Config, 'contas'>): Conta[] => contasDe(config).filter(ehClaudeCode);
 
 /** Conta pelo nome (o que o front manda ao abrir a sessão); null = não existe mais no config. */
 export function contaPorNome(config: Pick<Config, 'contas'>, nome: string | null | undefined): Conta | null {
@@ -55,7 +62,7 @@ export function contaPorNome(config: Pick<Config, 'contas'>, nome: string | null
  * das contas configuradas (config mudou desde a sessão).
  */
 export function contaDoArquivo(file: string, config: Pick<Config, 'contas'>): Conta | null {
-  return contasDe(config).find((c) => dentroDoPerfil(file, c.configDir)) ?? (dentro(file, CLAUDE_PROJECTS_DIR) ? CONTA_CLAUDE : null);
+  return contasClaudeCode(config).find((c) => dentroDoPerfil(file, c.configDir)) ?? (dentro(file, CLAUDE_PROJECTS_DIR) ? CONTA_CLAUDE : null);
 }
 
 /**
@@ -76,12 +83,12 @@ export function contaDaSessao(
 
 /** Onde o Claude Code grava as conversas: a pasta de cada conta. */
 export function projectsDirs(config: Pick<Config, 'contas'>): string[] {
-  return [...new Set(contasDe(config).map((c) => path.join(c.configDir, 'projects')))];
+  return [...new Set(contasClaudeCode(config).map((c) => path.join(c.configDir, 'projects')))];
 }
 
 /** A mesma lista, com a conta dona de cada pasta (moinho e biblioteca). */
 export function projectsDirsPorConta(config: Pick<Config, 'contas'>): { dir: string; conta: Conta }[] {
-  return contasDe(config).map((c) => ({ dir: path.join(c.configDir, 'projects'), conta: c }));
+  return contasClaudeCode(config).map((c) => ({ dir: path.join(c.configDir, 'projects'), conta: c }));
 }
 
 /**
@@ -111,20 +118,37 @@ export async function problemaDaConta(configDir: string): Promise<string | null>
   return problemaDaContaSync(configDir);
 }
 
+/** Programa que o terminal da vila abre: o Claude Code, ou o Antigravity CLI na conta Gemini (30/11/2026). */
+export type Programa = 'claude' | 'agy';
+
+/** Onde o `agy` está, procurado no PATH do servidor; null = não instalado. */
+export function acharAgy(caminhos = process.env.PATH ?? ''): string | null {
+  for (const dir of caminhos.split(path.delimiter)) {
+    if (dir && existsSync(path.join(dir, 'agy'))) return path.join(dir, 'agy');
+  }
+  return null;
+}
+
 /**
- * Variáveis extras do terminal de uma pasta. Com escolha (conta escolhida na sessão, ou a conversa que já diz onde mora):
- * abre nela, ou devolve o motivo de não poder. Sem escolha: a conta padrão pela raiz da pasta. O Claude de ~/.claude
- * nunca recebe `CLAUDE_CONFIG_DIR`, e as contas DeepSeek sempre recebem (com a trava da chave).
+ * Variáveis extras do terminal de uma pasta e o programa que ele abre. Com escolha (conta escolhida na sessão, ou a
+ * conversa que já diz onde mora): abre nela, ou devolve o motivo de não poder. Sem escolha: a conta padrão pela raiz da
+ * pasta. O Claude de ~/.claude nunca recebe `CLAUDE_CONFIG_DIR`, e as contas DeepSeek sempre recebem (com a trava da
+ * chave). A conta Gemini abre o `agy` sem `CLAUDE_CONFIG_DIR` e só se ele estiver instalado.
  */
 export async function ambienteDoTerminal(
   cwd: string,
   config: Pick<Config, 'contas'>,
   escolha?: Conta | null,
-): Promise<{ env: Record<string, string | undefined> } | { erro: string }> {
+  agy: () => string | null = acharAgy,
+): Promise<{ env: Record<string, string | undefined>; programa: Programa } | { erro: string }> {
   const alvo = escolha ?? contaPadraoDe(cwd, config);
+  if (alvo.provedor === 'gemini') {
+    if (!agy()) return { erro: `${alvo.nome}: o Antigravity CLI (agy) não está instalado no PATH da vila.` };
+    return { env: { CLAUDE_CONFIG_DIR: undefined }, programa: 'agy' };
+  }
   if (alvo.provedor === 'claude') {
-    return { env: { CLAUDE_CONFIG_DIR: alvo.configDir === CONTA_CLAUDE.configDir ? undefined : alvo.configDir } };
+    return { env: { CLAUDE_CONFIG_DIR: alvo.configDir === CONTA_CLAUDE.configDir ? undefined : alvo.configDir }, programa: 'claude' };
   }
   const erro = await problemaDaConta(alvo.configDir);
-  return erro ? { erro: `${alvo.nome}: ${erro}` } : { env: { CLAUDE_CONFIG_DIR: alvo.configDir } };
+  return erro ? { erro: `${alvo.nome}: ${erro}` } : { env: { CLAUDE_CONFIG_DIR: alvo.configDir }, programa: 'claude' };
 }
