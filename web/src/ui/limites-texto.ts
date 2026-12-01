@@ -1,7 +1,7 @@
-import type { Vitais, World } from '../api';
+import type { JanelaCota, World } from '../api';
 import { pct, voltaQuando } from '../game/limites';
 
-/** As linhas do canto inferior esquerdo (limites do Claude e a máquina), sem DOM para poder ser testado. Uso: `limitesHud.ts`. */
+/** As linhas do canto inferior esquerdo (os limites das contas), sem DOM para poder ser testado. Uso: `limitesHud.ts`. */
 type Sev = 'normal' | 'warning' | 'critical';
 const nivel = (valor: number, aviso: number, critico: number): Sev => (valor >= critico ? 'critical' : valor >= aviso ? 'warning' : 'normal');
 
@@ -19,31 +19,6 @@ function curtoDoLimite(kind: string, label: string) {
   return label.replace(/^Semana — /, '');
 }
 
-const gb = (mb: number) => (mb / 1024).toFixed(1).replace('.', ',');
-
-/** As linhas da máquina, com os limiares do antigo monitor da clínica; sem texto longo, que o canto é pequeno. */
-export function linhasDaMaquina(v: Vitais | null): Linha[] {
-  if (!v) return [];
-  const linhas: Linha[] = [];
-  if (v.memoria) {
-    const p = (v.memoria.usadaMb / v.memoria.totalMb) * 100;
-    linhas.push({ rotulo: 'Memória', curto: 'Mem', percent: p, sev: nivel(p, 85, 95), detalhe: `${gb(v.memoria.usadaMb)} de ${gb(v.memoria.totalMb)} GB` });
-  }
-  if (v.swap && v.swap.totalMb > 0) {
-    const p = (v.swap.usadaMb / v.swap.totalMb) * 100;
-    linhas.push({ rotulo: 'Swap', curto: 'Swap', percent: p, sev: nivel(p, 50, 80), detalhe: `${gb(v.swap.usadaMb)} de ${gb(v.swap.totalMb)} GB` });
-  }
-  if (v.carga) {
-    const p = (v.carga.umMinuto / v.carga.cpus) * 100;
-    linhas.push({ rotulo: 'Processador', curto: 'CPU', percent: p, sev: nivel(p, 100, 200), detalhe: `carga ${v.carga.umMinuto.toFixed(1).replace('.', ',')} em ${v.carga.cpus} CPUs` });
-  }
-  if (v.disco) {
-    const p = ((v.disco.totalGb - v.disco.livreGb) / v.disco.totalGb) * 100;
-    linhas.push({ rotulo: 'Disco', curto: 'Disco', percent: p, sev: nivel(p, 90, 97), detalhe: `${String(v.disco.livreGb).replace('.', ',')} GB livres` });
-  }
-  return linhas;
-}
-
 export function linhasDosLimites(usage: World['usage'], now = new Date()): Linha[] {
   return (usage?.rows ?? []).map((r) => ({
     rotulo: r.label,
@@ -52,4 +27,27 @@ export function linhasDosLimites(usage: World['usage'], now = new Date()): Linha
     sev: (r.severity as Sev) ?? 'normal',
     detalhe: voltaQuando(r.resetsAt, now),
   }));
+}
+
+/**
+ * As linhas de um grupo de cota do Antigravity CLI (Gemini, ou Claude e GPT): 5 h e semana, com os mesmos limiares do
+ * Claude (75% aviso, 90% crítico, `statusline.ts`). Grupo sem uso não tem data de renovação.
+ */
+export function linhasDaCota(janelas: JanelaCota[], now = new Date()): Linha[] {
+  return janelas.map((j) => {
+    const p = Math.round(j.usado);
+    return {
+      rotulo: j.janela === '5h' ? 'Sessão (5h)' : 'Semana',
+      curto: j.janela === '5h' ? '5h' : '7d',
+      percent: p,
+      sev: nivel(p, 75, 90),
+      detalhe: j.renovaEm ? voltaQuando(j.renovaEm, now) : 'sem uso',
+    };
+  });
+}
+
+/** Crédito da DeepSeek: "US$ 4,30" (a lógica é de crédito, não de limite, decisão do usuário de 30/11/2026). */
+export function textoDoCredito(moeda: string, total: number): string {
+  const valor = total.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return moeda === 'USD' ? `US$ ${valor}` : moeda === 'CNY' ? `¥ ${valor}` : `${valor} ${moeda}`.trim();
 }

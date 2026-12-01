@@ -83,6 +83,7 @@ export async function subir(
     skills: { read: proibido('skills.read'), create: proibido('skills.create'), save: proibido('skills.save'), remove: proibido('skills.remove') },
     plugins: { list: proibido('plugins.list') },
     gasto: { resumo: proibido('gasto.resumo') },
+    limites: { ler: proibido('limites.ler') },
     jornal: {
       view: proibido('jornal.view'),
       imprimir: proibido('jornal.imprimir'),

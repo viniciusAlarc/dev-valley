@@ -3,6 +3,22 @@
 > Memória oficial do projeto (guardrail G5). Toda mudança de código entra aqui,
 > na mesma resposta que a produziu. Mais recente no topo.
 
+## 2026-12-01 — Moradores parados sem os "..." na cabeça depois de reiniciar a vila
+
+**Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).
+
+**Por quê:** bug relatado pelo usuário (01/12/2026): moradores que já tinham terminado ficavam com os "..." de
+trabalhando. O estado dos hooks (`HookStore`) mora só na memória do servidor; depois de reiniciá-lo, todo terminal
+aberto chega com `status: null`, e o `activityOf` tratava "vivo sem estado" como trabalhando (resto de antes dos hooks,
+24/10/2026). Quem trabalha de verdade manda evento logo (a cada ferramenta); quem está parado não manda nada e ficava
+com os "..." até a próxima mensagem. Conferido no `/api/world` ao vivo: 4 sessões vivas com `status` nulo.
+
+**O que mudou:**
+1. **Front** (`web/src/api.ts`): `activityOf` devolve `idle` para sessão viva sem estado de hook; balão vazio.
+2. **Servidor** (`server/src/mirim.ts`, `moradores.ts`): o mesmo padrão no texto do estado (parada, não trabalhando).
+3. **Testes** (`web/tests/atividade.test.ts`): viva sem estado = parada, o hook manda quando existe, encerrada offline.
+   404 passando (eram 401), typecheck e build sem erro.
+
 ## 2026-11-30 — Quadrinho da sprint: atalho para o artifact "Sprints" ao lado do agente de sprint (AS-1)
 
 **Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).
@@ -22,6 +38,29 @@ skills `/fechar-sprint` e `/roteiro-testes` no repositório de regras). O link f
 3. **Testes** (`server/tests/painelSprints.test.ts`): lê o link, segue a pasta do config, sem arquivo, e recusa link que
    não é artifact do claude.ai. 379 passando (eram 375), typecheck e build sem erro. Auditor: 3 achados antigos no
    próprio `PROGRESS.md` (linhas da torre e do `usage.ts`, de entradas anteriores), nenhum desta entrega.
+
+## 2026-11-30 — Canto "Limites": profissional e pessoal, sem a máquina (LM-1)
+
+**Conferido na vila pelo usuário em 01/12/2026.** Ajuste pedido na conferência: o grupo "Claude e GPT" do Antigravity
+passa a se chamar **Claude AGY** (`nomeDoGrupo` em `server/src/limites.ts`); falta só ver o nome novo depois do reinício.
+
+**Por quê:** decisão do usuário (30/11/2026): o canto "Limites e máquina" passa a mostrar só limites, em dois grupos.
+**Profissional:** Claude (como já era) e DeepSeek, que é crédito, não limite. **Pessoal:** as cotas do plano Google AI
+Pro, que o Antigravity CLI conta em dois grupos separados, Gemini e "Claude e GPT", cada um com 5h e semana.
+
+**O que mudou:**
+1. **Servidor** (`server/src/limites.ts`, rota `GET /api/limites` pelo `Contexto`): a cota vem de
+   `agy -p /usage --output-format json` (comando do próprio `agy`: não chama o modelo, não gasta cota nem cria conversa,
+   conferido em 30/11/2026); o crédito, de `https://api.deepseek.com/user/balance` com a chave do `settings.json` da
+   conta (a mesma consulta da `/saldo`; a chave nunca sai do servidor, G13). Leitura guardada por 3 min; `agy` que
+   falha mantém a leitura anterior.
+2. **Canto** (`web/src/ui/limitesHud.ts`, `limites-texto.ts`): título "Limites", grupos Profissional e Pessoal
+   (`.usage-grupo`), crédito em dinheiro ("US$ 4,30"), cotas com os limiares do Claude (75% aviso, 90% crítico),
+   grupo sem uso com "sem uso". Minimizado: chips do Claude e do Gemini. A máquina saiu do canto (`linhasDaMaquina`
+   apagada); a rota de vitais da clínica fica, a médica usa.
+3. **Testes:** `server/tests/limites.test.ts` (leitura do JSON do `agy`, saldo, chave só de conta DeepSeek, validade,
+   chave fora da resposta, rota) e `web/tests/limites-hud.test.ts`. 401 passando, typecheck, build e auditor sem
+   achado. Lido contra os dados reais: Gemini 5h 5%, semana 3%; Claude e GPT sem uso; DeepSeek US$ 4,30.
 
 ## 2026-11-30 — Correção: sessão Gemini nova ia para a praça (GM-1)
 

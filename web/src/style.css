@@ -1381,6 +1381,27 @@ h3 .conta-dot {
   color: var(--muted);
 }
 
+/* Grupo de contas no canto de limites (30/11/2026): Profissional e Pessoal, um degrau acima da seção. */
+.usage-grupo {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 10px 0 2px;
+}
+
+.usage-grupo:first-of-type {
+  margin-top: 4px;
+}
+
+.usage-grupo span {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.usage-credito {
+  margin-bottom: 4px;
+}
+
 .hud-usage.collapsed {
   width: auto;
   max-width: calc(100vw - 24px);

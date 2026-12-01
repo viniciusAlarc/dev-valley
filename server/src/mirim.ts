@@ -91,7 +91,7 @@ const ESTADO: Record<string, string> = { working: 'trabalhando', permission: 'ES
 
 function estadoDe(s: WorldSession): string {
   if (!s.live) return 'encerrada (processo fechado)';
-  return ESTADO[s.status ?? 'working'] ?? 'trabalhando';
+  return ESTADO[s.status ?? 'idle'] ?? 'parada (terminou a vez dela)';
 }
 
 /** O estado da rodada agora, montado pela vila: quem é quem, em que pé está, onde ler mais. */

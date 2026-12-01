@@ -186,7 +186,7 @@ export class Moradores {
           projeto: s.projectId ? (byId.get(s.projectId)?.name ?? null) : null,
           pasta: s.cwd,
           titulo: s.title,
-          estado: s.live ? STATE_TEXT[s.status ?? 'working'] : 'encerrada',
+          estado: s.live ? STATE_TEXT[s.status ?? 'idle'] : 'encerrada',
           conversa: s.file,
         },
       ]),

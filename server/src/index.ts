@@ -26,6 +26,7 @@ import { acharAgy, ambienteDoTerminal, contaDaSessao, contaPorNome, projectsDirs
 import { Bastao } from './bastao.js';
 import { deleteSessionFiles } from './sessions.js';
 import { Gasto } from './gasto.js';
+import { Limites } from './limites.js';
 import { askJornaleiro, Jornal } from './jornal.js';
 import { Plugins } from './plugins.js';
 import { MAESTRO, Porao, RODADAS_DIR } from './porao.js';
@@ -65,6 +66,7 @@ const agents = new Agents(() => world.projects, () => contaDosAgentes);
 const skills = new Skills(() => world.projects);
 const plugins = new Plugins(config, () => world.projects);
 const gasto = new Gasto(config, () => world.projects);
+const limites = new Limites(config);
 const jornal = new Jornal(() => world, internalSessions, contaDosAgentes);
 /** Sessões novas de conversa com um agente, esperando o terminal abrir: id → pasta e agente (o front não escolhe). */
 const agentSessions = new Map<string, { cwd: string; agent: string }>();
@@ -176,6 +178,7 @@ const app = criarApp({
   skills,
   plugins,
   gasto,
+  limites,
   jornal,
   internalSessions,
   agentSessions,

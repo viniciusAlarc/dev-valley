@@ -19,6 +19,7 @@ import { markChecked, readProgressComArquivo } from './progress.js';
 import { arquivoPermitido, isLocalOrigin } from './seguranca.js';
 import type { Bastao } from './bastao.js';
 import type { Gasto } from './gasto.js';
+import type { Limites } from './limites.js';
 import type { askJornaleiro, Jornal } from './jornal.js';
 import type { Plugins } from './plugins.js';
 import { MAESTRO, type PedidoPorao, type Porao } from './porao.js';
@@ -59,6 +60,8 @@ export interface Contexto {
   plugins: Pick<Plugins, 'list'>;
   /** Gasto por projeto na semana do plano (moinho, 02/11/2026). */
   gasto: Pick<Gasto, 'resumo'>;
+  /** Limites das contas além do Claude (30/11/2026): cotas do Gemini pelo `agy` e crédito da DeepSeek. */
+  limites: Pick<Limites, 'ler'>;
   /** Banca de jornal: a edição do dia, imprimir e marcar como lido (02/11/2026). */
   jornal: Pick<Jornal, 'view' | 'imprimir' | 'marcarLido' | 'imprimirExtra' | 'pautaDaConversa'>;
   askJornaleiro: typeof askJornaleiro;
@@ -489,6 +492,11 @@ export function criarApp(ctx: Contexto): express.Express {
   });
 
   // ---- Moinho: gasto por projeto na semana do plano, só leitura ----
+  // Canto "Limites" (30/11/2026): o Claude vem do mundo (status line); aqui, o Gemini e o crédito da DeepSeek.
+  app.get('/api/limites', async (_req, res) => {
+    res.json(await ctx.limites.ler());
+  });
+
   app.get('/api/gasto', async (_req, res) => {
     res.json({ ...(await gasto.resumo(ctx.world().usage)), limites: statusLine.ritmo() });
   });

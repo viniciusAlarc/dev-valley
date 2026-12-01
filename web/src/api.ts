@@ -328,10 +328,14 @@ export type SessionStatus = 'working' | 'permission' | 'idle';
 /** Categoria da ferramenta em uso: o desenho dentro do balão de quem trabalha. */
 export type Atividade = 'ler' | 'editar' | 'rodar' | 'web' | 'agente';
 
-/** Estado efetivo para desenhar: sem hooks, sessão viva conta como trabalhando. */
+/**
+ * Estado efetivo para desenhar. Sessão viva sem estado de hook conta como parada: o estado dos hooks mora só na
+ * memória do servidor, então depois de reiniciá-lo todo terminal aberto chega sem estado, e quem trabalha de verdade
+ * manda evento logo (a cada ferramenta), enquanto quem está parado não manda nada (bug dos "..." eternos, 01/12/2026).
+ */
 export function activityOf(s: Session): SessionStatus | 'offline' {
   if (s.status) return s.status;
-  return s.live ? 'working' : 'offline';
+  return s.live ? 'idle' : 'offline';
 }
 
 /** O maestro pediu sessões para tarefas de uma rodada; só abrem quando o usuário aprova no cartão do porão. */
@@ -729,6 +733,17 @@ export interface Paciente {
   comandos: ComandoRodando[];
   servidores: ComandoRodando[];
 }
+/** Limites das contas além do Claude (30/11/2026). Espelha `LimitesExtras` em `server/src/limites.ts`. */
+export interface JanelaCota {
+  janela: '5h' | 'semana';
+  usado: number;
+  renovaEm: string | null;
+}
+export interface LimitesExtras {
+  gemini: { grupos: { nome: string; janelas: JanelaCota[] }[]; atualizadoEm: number } | null;
+  deepseek: { conta: string; moeda: string; total: number }[];
+}
+
 export interface Vitais {
   memoria: { totalMb: number; usadaMb: number } | null;
   swap: { totalMb: number; usadaMb: number } | null;
@@ -795,6 +810,8 @@ export const api = {
   clinica: () => request<Triagem>('GET', '/api/clinica'),
   armario: () => request<Armario>('GET', '/api/clinica/armario'),
   vitais: () => request<Vitais>('GET', '/api/clinica/vitais'),
+  /** Cotas do Gemini e crédito da DeepSeek (o servidor guarda 3 min). */
+  limites: () => request<LimitesExtras>('GET', '/api/limites'),
   passarBastao: (sessionId: string) => request<{ arquivo: string }>('POST', '/api/bastao', { sessionId }),
   progress: (project: string) => request<ProgressEntry[]>('GET', `/api/progress?project=${encodeURIComponent(project)}`),
   /** Sino: troca "Falta conferir na vila" por "Conferido na vila…" nas entregas escolhidas. */
