@@ -262,6 +262,36 @@ describe('Porao v2: o clique aprova a rodada inteira, a vila conduz', () => {
     assert.equal(porao.rodadasNoMundo().length, 0);
   });
 
+  test('rodada de outro condutor (02/12/2026): a vila não mostra, não abre, não pede nela nem a encerra; sem o campo, é dela', async () => {
+    const { porao, pasta, dir, abertas, abrir, abrirNo } = montar('condutor', ['t1']);
+    await porao.registrarMaestro('m1', 'p');
+    // O pedido sai antes de o outro condutor ocupar a pasta; o clique chega depois.
+    const pedido = await porao.pedir({ maestro: 'm1', rodada: 'r1', tarefas: [{ id: 't1', arquivos: ['a.ts'] }] }, 5, pasta);
+    assert.ok(!('erro' in pedido));
+    const alheia = { versao: 2, rodada: 'r1', projectId: 'p', pasta, aprovadaEm: 1, condutor: 'fabrica', tarefas: { t1: { arquivos: ['a.ts'], testes: [], dependeDe: [], estado: 'esperando' } } };
+    const texto = JSON.stringify(alheia, null, 2);
+    fs.writeFileSync(path.join(dir, 'rodada.json'), texto);
+    assert.equal(await lerRodada(dir), null);
+    await porao.aprovar(pedido.id, abrir);
+    assert.match((pedido.sessoes.t1 as { erro: string }).erro, /outro condutor \(fabrica\)/);
+    await porao.avancar([], abrirNo);
+    await porao.esquecer('p', []);
+    assert.equal(abertas.length, 0, 'nenhuma tarefa abre');
+    assert.equal(porao.rodadasNoMundo().length, 0, 'fora do quadro');
+    assert.equal(fs.readFileSync(path.join(dir, 'rodada.json'), 'utf8'), texto, 'nem o clique nem o gongo gravam no rodada.json dele');
+    const outro = await porao.pedir({ maestro: 'm1', rodada: 'r1', tarefas: [{ id: 't2', arquivos: ['b.ts'] }] }, 5, pasta);
+    assert.equal((outro as { status: number }).status, 409);
+    assert.match((outro as { erro: string }).erro, /outro condutor \(fabrica\)/);
+    // `dev-valley`, ou sem o campo: continua da vila.
+    fs.writeFileSync(path.join(dir, 'rodada.json'), JSON.stringify({ ...alheia, condutor: 'dev-valley' }));
+    assert.equal((await lerRodada(dir))?.tarefas.t1?.estado, 'esperando');
+    const { condutor: _sem, ...semCampo } = alheia;
+    fs.writeFileSync(path.join(dir, 'rodada.json'), JSON.stringify(semCampo));
+    assert.equal((await lerRodada(dir))?.tarefas.t1?.estado, 'esperando');
+    await porao.avancar([], abrirNo);
+    assert.equal(abertas.length, 1, 'a rodada sem o campo é da vila e abre');
+  });
+
   test('corrida de 11/11: clique e volta automática ao mesmo tempo, com abertura lenta, abrem cada tarefa uma vez só', async () => {
     const { porao, pasta, dir } = montar('corrida', ['A1a', 'A1b', 'A5', 'A2']);
     await porao.registrarMaestro('m1', 'p');

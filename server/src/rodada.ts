@@ -56,7 +56,15 @@ export interface Rodada {
   sprint?: string;
   /** HEAD do projeto no clique que aprovou a rodada de sprint: a base da revisão do conjunto. */
   commitInicial?: string;
+  /**
+   * Quem conduz a rodada (02/12/2026): o mesmo agente maestro pode pedir a outro condutor, que grava aqui o nome dele.
+   * Sem o campo, ou `dev-valley`, é da vila; com outro valor a vila nunca lê nem grava esta rodada (`deOutroCondutor`).
+   */
+  condutor?: string;
 }
+
+/** A rodada é de outro condutor: tem `condutor` e ele não é a vila. Rodada sem o campo continua da vila. */
+export const deOutroCondutor = (r: { condutor?: unknown }): boolean => r.condutor !== undefined && r.condutor !== 'dev-valley';
 
 /**
  * Onde a rodada está no gate (maestro v3), para o quadro e o ❗: null = sem `testes`, sem gate.
@@ -213,10 +221,24 @@ export async function gravarScriptDeTestes(r: Rodada, dir: string): Promise<void
 }
 export const devolutivaDe = (dir: string, tarefa: string) => path.join(dir, 'devolutivas', `${tarefa}.md`);
 
+/**
+ * A rodada da vila gravada na pasta, ou null. A de outro condutor também volta null: a vila não a mostra, não abre
+ * tarefa nem roda gate dela, e o gongo não a encerra (quem confere se a pasta está ocupada é `condutorDe`).
+ */
 export async function lerRodada(dir: string): Promise<Rodada | null> {
   try {
     const r = JSON.parse(await fs.readFile(arquivoDaRodada(dir), 'utf8'));
-    return r?.versao === 2 && r.tarefas && typeof r.tarefas === 'object' ? (r as Rodada) : null;
+    return r?.versao === 2 && r.tarefas && typeof r.tarefas === 'object' && !deOutroCondutor(r) ? (r as Rodada) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** O condutor de fora que tem a rodada desta pasta (ex.: `fabrica`), ou null se a pasta está livre ou é da vila. */
+export async function condutorDe(dir: string): Promise<string | null> {
+  try {
+    const r = JSON.parse(await fs.readFile(arquivoDaRodada(dir), 'utf8'));
+    return r && typeof r === 'object' && deOutroCondutor(r) ? String(r.condutor) : null;
   } catch {
     return null;
   }

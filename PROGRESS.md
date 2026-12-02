@@ -3,6 +3,25 @@
 > Memória oficial do projeto (guardrail G5). Toda mudança de código entra aqui,
 > na mesma resposta que a produziu. Mais recente no topo.
 
+## 2026-12-02 — Porão ignora a rodada de outro condutor
+
+**Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).
+
+**Por quê:** pedido do usuário (02/12/2026): o mesmo agente maestro passa a pedir rodadas também a outro condutor,
+que grava `"condutor": "<nome>"` no `rodada.json`. Os dois convivem na mesma pasta `~/.claude/maestro/rodadas/`, e
+cada um só conduz a rodada dele. Rodada sem o campo (todas as de hoje) continua da vila.
+
+**O que mudou:**
+1. **`server/src/rodada.ts`**: campo opcional `condutor` no `Rodada`; `deOutroCondutor` (campo presente e diferente de
+   `dev-valley`); `lerRodada` devolve null para rodada de outro condutor, então o quadro, a volta automática, o gate,
+   a retomada e o gongo não a veem; `condutorDe(dir)` diz se a pasta é de outro condutor.
+2. **`server/src/porao.ts`**: `pedir` recusa com 409 rodada de outro condutor ("A rodada X é conduzida por outro
+   condutor (Y)."), e o clique do cartão não abre nada nem grava se outro condutor ocupou a pasta depois do pedido.
+3. **`server/tests/rodada.test.ts`**: rodada de outro condutor fora do quadro, sem abrir, sem pedido, sem gravação pelo
+   clique nem pelo gongo; com `dev-valley` ou sem o campo, continua da vila.
+
+**Testes:** `npm test` 413/413 → 414/414; `npm run typecheck -w server` limpo antes e depois.
+
 ## 2026-12-01 — Moradores parados sem os "..." na cabeça depois de reiniciar a vila
 
 **Falta conferir na vila** (reiniciar a vila; o reinício é do usuário, regra 6).

@@ -15,6 +15,7 @@ import {
   gravarRodada,
   HOOK_SCRIPT,
   lerDevolutiva,
+  condutorDe,
   lerRodada,
   montarRelatorio,
   caminhoDoRelatorio,
@@ -381,6 +382,9 @@ export class Porao {
     }
     const errDep = validarDependencias(dependencias);
     if (errDep) return { erro: errDep, status: 400 };
+    // Rodada de outro condutor (02/12/2026): a vila não pede nela, para nunca sobrescrever o `rodada.json` dele.
+    const outro = await condutorDe(path.join(this.rodadasDir, rodada));
+    if (outro) return { erro: `A rodada ${rodada} é conduzida por outro condutor (${outro}).`, status: 409 };
     // Já tem: as tarefas que a rodada já aprovou (abertas ou esperando a vez), ou, rodada antiga, as anotadas no porão.
     const salva = await lerRodada(path.join(this.rodadasDir, rodada));
     const repetida = (tarefas as string[]).find((t) => salva?.tarefas[t]);
@@ -487,6 +491,12 @@ export class Porao {
       return pedido;
     }
     const dir = path.join(this.rodadasDir, pedido.rodada);
+    const outro = await condutorDe(dir);
+    if (outro) {
+      // Outro condutor ocupou a pasta entre o pedido e o clique: nada abre, e o `rodada.json` dele fica como está.
+      for (const t of pedido.tarefas) pedido.sessoes[t] = { erro: `A rodada ${pedido.rodada} é conduzida por outro condutor (${outro}).` };
+      return pedido;
+    }
     const rodada: Rodada = (await lerRodada(dir)) ?? {
       versao: 2,
       rodada: pedido.rodada,
